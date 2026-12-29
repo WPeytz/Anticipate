@@ -177,9 +177,23 @@ final class AccessibilityWorker: @unchecked Sendable {
             identifier: string(element, "AXIdentifier") ?? "") ?? ""
     }
 
-    private func operations(_ element: AXUIElement, role: String, subrole: String, label: String) -> [AXControlOperation] {
+    private func effectivelyEnabled(_ element: AXUIElement, target: AXApplicationTarget,
+                                    role: String, subrole: String, label: String) -> Bool {
+        var enabledValue: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(element, "AXEnabled" as CFString, &enabledValue)
+        if status == .success, let enabled = enabledValue as? NSNumber { return enabled.boolValue }
+        guard status == .attributeUnsupported || status == .noValue else { return false }
+        var settable = DarwinBoolean(false)
+        let writable = AXUIElementIsAttributeSettable(element, "AXValue" as CFString, &settable) == .success && settable.boolValue
+        return AXControlSafety.eligibleEnabledState(explicit: nil, enabledAttributeUnavailable: true,
+            bundleID: target.bundleID, role: role, subrole: subrole, identifier: string(element, "AXIdentifier") ?? "",
+            label: label, valueSettable: writable)
+    }
+
+    private func operations(_ element: AXUIElement, target: AXApplicationTarget, role: String, subrole: String, label: String) -> [AXControlOperation] {
         var result: [AXControlOperation] = []
-        guard bool(element, "AXEnabled") == true, bool(element, "AXHidden") != true else { return result }
+        guard effectivelyEnabled(element, target: target, role: role, subrole: subrole, label: label),
+              bool(element, "AXHidden") != true else { return result }
         if AXControlSafety.permits(operation: .press, role: role, subrole: subrole, label: label) {
             var names: CFArray?
             if AXUIElementCopyActionNames(element, &names) == .success,
@@ -232,8 +246,8 @@ final class AccessibilityWorker: @unchecked Sendable {
                 let name = label(element, target: target)
                 if !name.isEmpty, name.count <= 160, !AXControlSafety.isSensitive(name),
                    let frame = rect(element), frame.intersects(bounds) {
-                    let enabled = bool(element, "AXEnabled") == true
-                    let choices = operations(element, role: role, subrole: subrole, label: name)
+                    let enabled = effectivelyEnabled(element, target: target, role: role, subrole: subrole, label: name)
+                    let choices = operations(element, target: target, role: role, subrole: subrole, label: name)
                     let description = AXControlDescription(id: UUID(), path: path, role: role, subrole: subrole,
                                                            label: name, enabled: enabled, operations: choices)
                     descriptions.append(description)
@@ -291,7 +305,7 @@ final class AccessibilityWorker: @unchecked Sendable {
               label(element, target: target) == original.description.label,
               (string(element, "AXIdentifier") ?? "") == original.identifier,
               rect(element) == original.frame, original.frame.intersects(session.windowFrame),
-              operations(element, role: original.description.role, subrole: original.description.subrole,
+              operations(element, target: target, role: original.description.role, subrole: original.description.subrole,
                          label: original.description.label).contains(operation) else {
             throw AccessibilityError.unavailable("The exact control, its geometry, or its supported actions changed. No action was issued.")
         }
