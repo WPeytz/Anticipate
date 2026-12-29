@@ -56,7 +56,7 @@ The **Policy Lab** compares four intervention policies using the same 20 synthet
 
 Utility is defined as helpful shown − unwanted shown − 0.5 × helpful missed. The weights and synthetic labels are illustrative, not empirically validated. Live feedback is tracked separately.
 
-The source includes **66 XCTest methods** covering storage, context, memory, intent, policy, approvals and audit behavior. The [macOS CI workflow](https://github.com/WPeytz/Anticipate/actions/workflows/macos.yml) builds the sandboxed app and runs these tests on macOS 15 / Xcode 16.4 and macOS 26 / Xcode 26.6. It also builds the separate Accessibility research target. The workflow status above reports automated results; actual cross-app Accessibility behavior and model availability require separate verification on a Mac.
+The source includes **67 XCTest methods** covering storage, context, memory, intent, policy, approvals and audit behavior. The [macOS CI workflow](https://github.com/WPeytz/Anticipate/actions/workflows/macos.yml) builds the sandboxed app and runs these tests on macOS 15 / Xcode 16.4 and macOS 26 / Xcode 26.6. It also builds the separate Accessibility research target. The workflow status above reports automated results; actual cross-app Accessibility behavior and model availability require separate verification on a Mac.
 
 ### Computer-use reliability
 
@@ -87,7 +87,7 @@ The pilot is separate from the automated results; it is not an estimate of relia
 
 [100-trial real-app results, methodology and limitations](docs/computer-use-benchmark.md#real-app-local-baseline--29-december-2026) · [Aggregate CSV](benchmarks/results/ax-real-2026-12-29.csv)
 
-**Extended app pilot:** Finder policy rejection, Notes/Numbers/Calendar read-only control discovery, and an isolated Safari local-page button task. Local pilot: Finder policy rejection matched; Safari local-page button task matched (318.3 ms approval-to-receipt) after one fresh inspection; Notes, Numbers and Calendar were not discovery-ready. UI trials require a dedicated test account. [Protocol](docs/computer-use-benchmark.md#extended-macos-app-pilot-finder-notes-numbers-safari-calendar).
+**Extended app pilot:** Finder policy rejection, Notes/Numbers/Calendar read-only control discovery, and an isolated Safari local-page button task. Local pilot: Finder policy rejection matched; Safari local-page button task matched (318.3 ms approval-to-receipt) after one fresh inspection; Notes, Numbers and Calendar were not discovery-ready. UI trials require a dedicated test account. The experimental scoped toolbar follow-up tests Notes Search reveal, Calendar Week selection and the retained Numbers Format block. [Protocol](docs/computer-use-benchmark.md#extended-macos-app-pilot-finder-notes-numbers-safari-calendar).
 
 ## Getting started
 
