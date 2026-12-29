@@ -87,7 +87,7 @@ The pilot is separate from the automated results; it is not an estimate of relia
 
 [100-trial real-app results, methodology and limitations](docs/computer-use-benchmark.md#real-app-local-baseline--29-december-2026) · [Aggregate CSV](benchmarks/results/ax-real-2026-12-29.csv)
 
-**Extended app pilot:** Finder policy rejection, Notes/Numbers/Calendar read-only control discovery, and an isolated Safari local-page button task. No local results yet; requires a dedicated test account for UI inspection. [Protocol](docs/computer-use-benchmark.md#extended-macos-app-pilot-finder-notes-numbers-safari-calendar).
+**Extended app pilot:** Finder policy rejection, Notes/Numbers/Calendar read-only control discovery, and an isolated Safari local-page button task. Local pilot: Finder policy rejection matched; Safari local-page button task matched (318.3 ms approval-to-receipt) after one fresh inspection; Notes, Numbers and Calendar were not discovery-ready. UI trials require a dedicated test account. [Protocol](docs/computer-use-benchmark.md#extended-macos-app-pilot-finder-notes-numbers-safari-calendar).
 
 ## Getting started
 
