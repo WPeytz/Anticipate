@@ -1,0 +1,4 @@
+method,initial_training,test,unseen_destinations,top1_correct,top3_correct,mrr,brier,abstentions
+frequency,183,79,4,40,49,0.608,0.762,0
+markov,183,79,4,30,50,0.542,0.771,0
+personalized,183,79,4,37,61,0.637,0.667,0
