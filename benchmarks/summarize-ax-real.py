@@ -30,6 +30,13 @@ for (app, scenario), group in sorted(groups.items()):
 for row in rows:
     if not row["matched"] or row["cleanup"] == "manual_required":
         print(f"- {row['app']}/{row['scenario']} #{row['repetition']}: {row['outcome']}; expected={row['expected']!r}; observed={row.get('observed')!r}; {row['detail']}; cleanup={row['cleanup']}")
+        if row.get("diagnosticError"):
+            print(f"  - Discovery diagnostic unavailable: {row['diagnosticError']}")
+        if row.get("discoveryDiagnostic"):
+            print(f"  - Structural AX discovery (limited={row.get('diagnosticLimited')}):")
+            for node in row["discoveryDiagnostic"]:
+                if node["role"] in ("AXTextArea", "AXTextField", "AXStaticText") or node.get("valueKind") or node["valueSettable"]:
+                    print(f"    {node['path']} {node['role']}/{node['subrole']} label_sources={node['labelSources']} settable={node['valueSettable']} value_kind={node.get('valueKind')} y={node.get('relativeCenterY')}")
         for step in row["steps"]:
             print(f"  - {step['action']}: {step['receipt']} ({step['detail']})")
 print("Timed steps use the production coordinator; setup_clear is excluded from summary timings. Calculator uses a separate AX result control (not independent OCR); TextEdit uses Apple Events document-model observation. No result is assumed when an oracle fails.")
