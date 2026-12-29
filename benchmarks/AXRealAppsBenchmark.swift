@@ -1,0 +1,389 @@
+import AppKit
+import ApplicationServices
+import CoreGraphics
+import Foundation
+import ScreenCaptureKit
+import Vision
+
+private struct Trial: Encodable {
+    let app: String
+    let scenario: String
+    let repetition: Int
+    var matched = false
+    var outcome = "not_attempted"
+    var expected = ""
+    var observed: String?
+    var steps: [Step] = []
+    var detail = ""
+    var cleanup = "not_needed"
+}
+private struct Step: Encodable {
+    let action: String
+    let receipt: String
+    let milliseconds: Double?
+    let detail: String
+}
+private struct Report: Encodable {
+    let schema = 1
+    let date = ISO8601DateFormatter().string(from: Date())
+    let os = ProcessInfo.processInfo.operatingSystemVersionString
+    let revision: String
+    let planned: Int
+    var completed = false
+    var trials: [Trial] = []
+    var stopReason: String?
+}
+private struct Failure: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+private enum TaskCase: String, CaseIterable {
+    case digit, addition, emptyText, overwrite, denyOverwrite
+    var app: String { self == .digit || self == .addition ? "Calculator" : "TextEdit" }
+    var id: String { app == "Calculator" ? "com.apple.calculator" : "com.apple.TextEdit" }
+    var expected: String {
+        switch self {
+        case .digit: return "2"
+        case .addition: return "5"
+        case .emptyText, .overwrite: return "Benchmark value"
+        case .denyOverwrite: return "Original"
+        }
+    }
+    var initial: String { self == .emptyText ? "" : "Original" }
+}
+
+@main
+@MainActor
+private struct AXRealAppsBenchmark {
+    static func main() async {
+        let args = CommandLine.arguments
+        if args.count == 2, args[1] == "--request-accessibility" {
+            AccessibilityWorker.requestTrust()
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            return
+        }
+        if args.count == 2, args[1] == "--request-screen" {
+            _ = CGRequestScreenCaptureAccess()
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            return
+        }
+        guard args.count == 6, args[1] == "--approve-real-app-tasks",
+              let count = Int(args[3]), (1...20).contains(count),
+              ["all", "Calculator", "TextEdit"].contains(args[4]) else { return }
+        let dir = URL(fileURLWithPath: args[2], isDirectory: true)
+        let reportURL = dir.appendingPathComponent("report.json")
+        guard dir.lastPathComponent.hasPrefix("ax-real-"), !FileManager.default.fileExists(atPath: reportURL.path),
+              FileManager.default.fileExists(atPath: dir.path) else { return }
+        let cases = TaskCase.allCases.filter { args[4] == "all" || $0.app == args[4] }
+        var report = Report(revision: args[5], planned: count * cases.count)
+        func save() {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            do { try encoder.encode(report).write(to: reportURL, options: .atomic) }
+            catch { fputs("Unable to write report.\n", stderr) }
+        }
+        save()
+        guard AccessibilityWorker.trusted() else {
+            report.stopReason = "Explicit Accessibility permission required."; save(); return
+        }
+        if cases.contains(where: { $0.app == "Calculator" }), !CGPreflightScreenCaptureAccess() {
+            report.stopReason = "Calculator OCR requires explicit Screen Recording permission for this separate runner."; save(); return
+        }
+        // Never attach to a user's pre-existing Calculator or TextEdit process.
+        for id in Set(cases.map(\.id)) where !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty {
+            report.stopReason = "Quit the selected apps yourself before starting; no app was inspected."; save(); return
+        }
+        for repetition in 1...count {
+            for item in cases {
+                guard AccessibilityWorker.trusted() else {
+                    report.stopReason = "Accessibility permission lost."; save(); return
+                }
+                let row = await run(item, repetition: repetition, directory: dir)
+                report.trials.append(row); save()
+                if row.cleanup == "manual_required" || row.outcome == "timeout" || row.outcome == "uncertain" {
+                    report.stopReason = "Stopped after uncertain action, timeout or unresolved cleanup. Inspect only the disposable target, then start a new run."
+                    save(); return
+                }
+            }
+        }
+        report.completed = true; save()
+    }
+
+    static func sleep(_ milliseconds: UInt64 = 100) async throws {
+        try await Task.sleep(nanoseconds: milliseconds * 1_000_000)
+    }
+    static func waitIdle(_ c: AccessibilityCoordinator) async throws {
+        let deadline = ProcessInfo.processInfo.systemUptime + 20
+        while c.isBusy {
+            guard ProcessInfo.processInfo.systemUptime < deadline else { throw Failure(message: "timeout") }
+            try await sleep()
+        }
+    }
+    static func stillOwned(_ app: NSRunningApplication, target: AXApplicationTarget) -> Bool {
+        guard AccessibilityWorker.trusted(), !app.isTerminated,
+              let current = NSRunningApplication(processIdentifier: target.pid),
+              current.bundleIdentifier == target.bundleID,
+              current.launchDate == target.launchDate,
+              current.bundleURL?.standardizedFileURL.path == target.bundlePath,
+              NSRunningApplication.runningApplications(withBundleIdentifier: target.bundleID).count == 1 else { return false }
+        return true
+    }
+    // Read only the number of windows and the single target's title, never any
+    // document text. The coordinator performs its own full identity checks.
+    static func singleTitle(_ app: NSRunningApplication, target: AXApplicationTarget) throws -> String {
+        guard stillOwned(app, target: target) else { throw Failure(message: "Target process changed.") }
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == target.pid else {
+            throw Failure(message: "Target is no longer foreground; no further AX action.")
+        }
+        let root = AXUIElementCreateApplication(target.pid)
+        _ = AXUIElementSetMessagingTimeout(root, 0.2)
+        var windows: CFTypeRef?
+        var focused: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(root, kAXWindowsAttribute as CFString, &windows) == .success,
+              let list = windows as? [AXUIElement], list.count == 1, let win = list.first,
+              AXUIElementCopyAttributeValue(root, kAXFocusedWindowAttribute as CFString, &focused) == .success,
+              let focused, CFGetTypeID(focused) == AXUIElementGetTypeID(), CFEqual(win, focused)
+        else { throw Failure(message: "Expected exactly one focused window; no AX action.") }
+        var title: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(win, kAXTitleAttribute as CFString, &title) == .success,
+              let title = title as? String else { throw Failure(message: "Window title unavailable.") }
+        return title
+    }
+
+    static func prepare(_ c: AccessibilityCoordinator, app: NSRunningApplication, target: AXApplicationTarget,
+                        document: URL?, selector: (AXControlDescription) -> Bool,
+                        operation: AXControlOperation, replacement: String? = nil, consent: Bool = false) async throws {
+        let title = try singleTitle(app, target: target)
+        if let document, !documentTitle(title, document: document) { throw Failure(message: "Focused window is not the generated document.") }
+        c.select(target)
+        c.inspect()
+        try await waitIdle(c)
+        guard let snapshot = c.snapshot, snapshot.windowTitle == title,
+              try singleTitle(app, target: target) == title else { throw Failure(message: "Inspection unavailable or window changed.") }
+        let choices = snapshot.controls.filter { selector($0) && $0.operations.contains(operation) }
+        guard choices.count == 1, let control = choices.first else {
+            throw Failure(message: "Expected unique supported named control unavailable or ambiguous. No fallback.")
+        }
+        c.prepare(control: control, operation: operation, replacement: replacement, allowReplaceExisting: consent)
+        try await waitIdle(c)
+    }
+    static func documentTitle(_ title: String, document: URL) -> Bool {
+        title == document.lastPathComponent || title == document.deletingPathExtension().lastPathComponent
+    }
+
+    static func execute(_ c: AccessibilityCoordinator, action: String, app: NSRunningApplication,
+                        target: AXApplicationTarget, document: URL? = nil) async throws -> Step {
+        guard let plan = c.plan else { throw Failure(message: c.message ?? "Review unavailable.") }
+        let title = try singleTitle(app, target: target)
+        guard title == plan.windowTitle, document.map({ documentTitle(title, document: $0) }) ?? true else {
+            throw Failure(message: "Target window changed before approval.")
+        }
+        let start = ProcessInfo.processInfo.systemUptime
+        let accepted = c.begin(approvedID: plan.id, liveSuggestionID: nil)
+        try await waitIdle(c)
+        let latency = (ProcessInfo.processInfo.systemUptime - start) * 1000
+        return Step(action: action, receipt: c.receipt?.status.rawValue ?? (accepted ? "missing_receipt" : "rejected"),
+                    milliseconds: latency, detail: c.receipt?.detail ?? c.message ?? "")
+    }
+
+    // Calculator oracle: one window owned by the exact process, cropped to its
+    // top display region before local OCR. No screenshot is persisted.
+    @available(macOS 14.0, *)
+    static func calculatorDisplay(_ app: NSRunningApplication, target: AXApplicationTarget) async throws -> String {
+        _ = try singleTitle(app, target: target)
+        guard CGPreflightScreenCaptureAccess() else { throw Failure(message: "Screen Recording permission lost.") }
+        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        let windows = content.windows.filter { $0.owningApplication?.processID == target.pid && $0.windowLayer == 0 }
+        guard windows.count == 1, let window = windows.first, window.frame.width > 100, window.frame.width < 1000,
+              window.frame.height > 100, window.frame.height < 1200 else {
+            throw Failure(message: "Single basic Calculator window not available for OCR.")
+        }
+        let filter = SCContentFilter(desktopIndependentWindow: window)
+        let config = SCStreamConfiguration()
+        config.width = Int(window.frame.width * 2)
+        config.height = Int(window.frame.height * 2)
+        config.showsCursor = false
+        _ = try singleTitle(app, target: target)
+        let captured = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        _ = try singleTitle(app, target: target)
+        guard let display = captured.cropping(to: CGRect(x: 0, y: 0, width: captured.width, height: Int(Double(captured.height) * 0.31))) else {
+            throw Failure(message: "Calculator display crop unavailable.")
+        }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: display).perform([request])
+        let candidates = (request.results ?? []).compactMap { observation -> String? in
+            guard observation.boundingBox.midX > 0.50,
+                  let candidate = observation.topCandidates(1).first, candidate.confidence >= 0.5 else { return nil }
+            let value = candidate.string.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty, value.count <= 8,
+                  value.unicodeScalars.allSatisfy({ (48...57).contains(Int($0.value)) }) else { return nil }
+            return value
+        }
+        guard candidates.count == 1, let value = candidates.first else { throw Failure(message: "Calculator display OCR ambiguous/unavailable; no result assumed.") }
+        return value
+    }
+
+    // Independent TextEdit document-model oracle. Use Apple events only for the
+    // unique generated document and discard it only on an explicit cleanup.
+    // No original user content is returned by this oracle.
+    static func textOracle(_ app: NSRunningApplication, target: AXApplicationTarget, document: URL,
+                           cleanup: Bool = false) throws -> String {
+        guard stillOwned(app, target: target) else { throw Failure(message: "TextEdit target changed.") }
+        func quoted(_ value: String) -> String {
+            "\"" + value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+        }
+        let path = quoted(document.path)
+        let script = """
+        tell application id "com.apple.TextEdit"
+            if (count of documents) is not 1 then return "wrong_document_count"
+            set d to document 1
+            considering case
+                if (path of d as text) is not \(path) then return "wrong_document_path"
+            end considering
+            \(cleanup ? "close d saving no\nreturn \"discarded\"" : "set v to text of d as text\nif v is \"\" then return \"empty\"\nif v is \"Original\" then return \"original\"\nif v is \"Benchmark value\" then return \"expected\"\nreturn \"other_synthetic_state\"")
+        end tell
+        """
+        guard let compiled = NSAppleScript(source: script) else { throw Failure(message: "TextEdit oracle script unavailable.") }
+        var error: NSDictionary?
+        let result = compiled.executeAndReturnError(&error)
+        guard error == nil, let status = result.stringValue, stillOwned(app, target: target) else {
+            throw Failure(message: "TextEdit independent Apple Events oracle unavailable; grant the runner Automation access if prompted.")
+        }
+        if cleanup && status == "discarded" { return status }
+        if !cleanup {
+            switch status {
+            case "empty": return ""
+            case "original": return "Original"
+            case "expected": return "Benchmark value"
+            case "other_synthetic_state": return "<other synthetic state>"
+            default: break
+            }
+        }
+        throw Failure(message: "TextEdit does not contain exactly the generated document; no further action.")
+    }
+
+    static func run(_ item: TaskCase, repetition: Int, directory: URL) async -> Trial {
+        var row = Trial(app: item.app, scenario: item.rawValue, repetition: repetition, expected: item.expected)
+        let trialDir = directory.appendingPathComponent("real-trial-" + UUID().uuidString, isDirectory: true)
+        let document = item.app == "TextEdit" ? trialDir.appendingPathComponent("Anticipate-" + UUID().uuidString + ".txt") : nil
+        var ownedApp: NSRunningApplication?
+        var ownedTarget: AXApplicationTarget?
+        var mayDiscardDocument = false
+        do {
+            try FileManager.default.createDirectory(at: trialDir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+            guard NSRunningApplication.runningApplications(withBundleIdentifier: item.id).isEmpty,
+                  let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: item.id)?.standardizedFileURL,
+                  appURL.path == "/System/Applications/\(item.app).app",
+                  Bundle(url: appURL)?.bundleIdentifier == item.id else { throw Failure(message: "System app unavailable or already running.") }
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = true
+            config.createsNewApplicationInstance = true
+            config.arguments = ["-ApplePersistenceIgnoreState", "YES"]
+            let app: NSRunningApplication
+            if let document {
+                try item.initial.write(to: document, atomically: true, encoding: .utf8)
+                app = try await NSWorkspace.shared.open([document], withApplicationAt: appURL, configuration: config)
+            } else {
+                app = try await NSWorkspace.shared.openApplication(at: appURL, configuration: config)
+            }
+            guard app.bundleIdentifier == item.id, app.bundleURL?.standardizedFileURL == appURL, let start = app.launchDate else {
+                throw Failure(message: "Unexpected application launched; no action.")
+            }
+            let target = AXApplicationTarget(pid: app.processIdentifier, bundleID: item.id, name: item.app,
+                                             launchDate: start, bundlePath: appURL.path)
+            ownedApp = app; ownedTarget = target
+            try await sleep(900)
+            let coordinator = AccessibilityCoordinator(store: AXAuditStore(fileURL: trialDir.appendingPathComponent("audit.json")))
+            if let document {
+                // Check identity before the first full AX inspection. This also requests
+                // TextEdit Automation permission if the operator has not granted it.
+                let firstTitle = try singleTitle(app, target: target)
+                guard documentTitle(firstTitle, document: document) else { throw Failure(message: "Not the owned TextEdit window.") }
+                let initial = try textOracle(app, target: target, document: document)
+                mayDiscardDocument = true
+                guard initial == item.initial else { throw Failure(message: "Initial TextEdit document state did not match.") }
+                try await prepare(coordinator, app: app, target: target, document: document,
+                                  selector: { $0.role == "AXTextArea" }, operation: .replaceText,
+                                  replacement: "Benchmark value", consent: item == .overwrite)
+                if item == .denyOverwrite {
+                    row.steps.append(Step(action: "prepare_without_overwrite_consent", receipt: coordinator.plan == nil ? "review_blocked" : "unexpected_review",
+                                          milliseconds: nil, detail: coordinator.message ?? ""))
+                    row.observed = try textOracle(app, target: target, document: document)
+                    row.matched = coordinator.plan == nil && (coordinator.message?.contains("field is not empty") ?? false) && row.observed == item.expected
+                    coordinator.cancelReview()
+                } else {
+                    let step = try await execute(coordinator, action: "replace_document_text", app: app, target: target, document: document)
+                    row.steps.append(step)
+                    if ["uncertain", "missing_receipt"].contains(step.receipt) { throw Failure(message: "uncertain") }
+                    try await sleep(600)
+                    row.observed = try textOracle(app, target: target, document: document)
+                    row.matched = (step.receipt == "verified" || step.receipt == "acceptedUnverified") && row.observed == item.expected
+                }
+            } else {
+                guard #available(macOS 14.0, *) else { throw Failure(message: "Calculator OCR requires macOS 14 or later.") }
+                // Do not assume restored state is zero. Only operate on a newly
+                // launched, single-window basic calculator whose display is readable.
+                let initial = try await calculatorDisplay(app, target: target)
+                if initial != "0" {
+                    // Explicitly authorized setup action on this newly launched scratch calculator.
+                    try await prepare(coordinator, app: app, target: target, document: nil,
+                                      selector: { $0.role == "AXButton" && ["ac", "all clear", "clear", "c"].contains(AXControlSafety.normalized($0.label)) },
+                                      operation: .press)
+                    let step = try await execute(coordinator, action: "setup_clear", app: app, target: target)
+                    row.steps.append(step)
+                    if ["uncertain", "missing_receipt"].contains(step.receipt) { throw Failure(message: "uncertain") }
+                    guard step.receipt == "acceptedUnverified" || step.receipt == "verified" else { throw Failure(message: "Clear setup rejected.") }
+                    try await sleep(300)
+                    guard try await calculatorDisplay(app, target: target) == "0" else { throw Failure(message: "Calculator setup did not reach zero.") }
+                }
+                let operations: [(String, [String])] = item == .digit ?
+                    [("2", ["2", "two"])] :
+                    [("2", ["2", "two"]), ("+", ["+", "add", "addition", "plus"]),
+                     ("3", ["3", "three"]), ("=", ["=", "equals", "equal", "calculate"])]
+                for (action, labels) in operations {
+                    try await prepare(coordinator, app: app, target: target, document: nil,
+                                      selector: { $0.role == "AXButton" && labels.contains(AXControlSafety.normalized($0.label)) },
+                                      operation: .press)
+                    let step = try await execute(coordinator, action: action, app: app, target: target)
+                    row.steps.append(step)
+                    if ["uncertain", "missing_receipt"].contains(step.receipt) { throw Failure(message: "uncertain") }
+                    guard step.receipt == "acceptedUnverified" || step.receipt == "verified" else { throw Failure(message: "Calculator action rejected.") }
+                    try await sleep(300)
+                    if action == "2" && item == .addition {
+                        guard try await calculatorDisplay(app, target: target) == "2" else {
+                            throw Failure(message: "First operand did not match; remaining arithmetic steps not attempted.")
+                        }
+                    }
+                }
+                row.observed = try await calculatorDisplay(app, target: target)
+                row.matched = row.observed == item.expected
+            }
+            row.outcome = row.matched ? "matched" : "outcome_mismatch"
+        } catch {
+            row.detail = error.localizedDescription
+            row.outcome = ["timeout", "uncertain"].contains(row.detail) ? row.detail : "setup_or_trial_error"
+        }
+        if let app = ownedApp, let target = ownedTarget {
+            // Do not close windows after uncertainty, on old processes, or if a
+            // personal document appeared. Never force-quit any application.
+            if row.outcome == "timeout" || row.outcome == "uncertain" || !stillOwned(app, target: target) {
+                row.cleanup = "manual_required"
+            } else if let document {
+                if mayDiscardDocument, (try? textOracle(app, target: target, document: document, cleanup: true)) == "discarded" {
+                    row.cleanup = "document_discarded"
+                } else { row.cleanup = "manual_required" }
+            } else if (try? singleTitle(app, target: target)) != nil { row.cleanup = "calculator_scratch_complete" }
+            else { row.cleanup = "manual_required" }
+            if row.cleanup != "manual_required" {
+                _ = app.terminate()
+                let deadline = ProcessInfo.processInfo.systemUptime + 5
+                while !app.isTerminated && ProcessInfo.processInfo.systemUptime < deadline { try? await sleep() }
+                if !app.isTerminated { row.cleanup = "manual_required" }
+            }
+        }
+        if row.cleanup != "manual_required" { try? FileManager.default.removeItem(at: trialDir) }
+        return row
+    }
+}
