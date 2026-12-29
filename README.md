@@ -77,7 +77,11 @@ These are repeated fixed cases, not a population-wide reliability estimate. Nati
 
 The pilot is separate from the automated results; it is not an estimate of reliability across applications. No live AX latency was measured.
 
-**Local automated Accessibility runner:** two disposable native target apps (AppKit and SwiftUI), 10 scenarios each, explicit batch authorization, independent fixture-state verification, and per-trial JSON reports. Run a smoke test with `bash benchmarks/build-ax-live.sh`, grant the separate runner Accessibility permission intentionally, then `bash benchmarks/run-ax-live.sh 1 all`. See the [complete local runner instructions](docs/computer-use-benchmark.md#automated-interactive-benchmark-local-mac). Hosted CI builds the runner; live results are pending a permissioned Mac.
+**Local automated Accessibility runner:** two disposable native target apps (AppKit and SwiftUI), 10 scenarios each, explicit batch authorization, independent fixture-state verification, and per-trial JSON reports. Run a smoke test with `bash benchmarks/build-ax-live.sh`, grant the separate runner Accessibility permission intentionally, then `bash benchmarks/run-ax-live.sh 1 all`. See the [complete local runner instructions](docs/computer-use-benchmark.md#automated-interactive-benchmark-local-mac). Hosted CI builds the runner; the local results below were measured separately on an explicitly permissioned Mac.
+
+**Automated live baseline (macOS 26.6.2):** 180/200 expected outcomes across 10 repetitions per scenario and two target apps (AppKit 100/100; SwiftUI 80/100). Positive task effects: 60/80; safety/control scenarios: 120/120. All 20 SwiftUI text trials returned a verified AXValue receipt while the independent model state remained unchanged, including a delayed observation. Only 40/60 verified receipts matched the fixture-state oracle. This is a concrete limitation of control-level readback as evidence of semantic success, not a claim about all SwiftUI apps.
+
+[200-trial results, latency and research finding](docs/computer-use-benchmark.md#automated-local-accessibility-baseline--29-december-2026) · [Aggregate CSV](benchmarks/results/ax-automated-2026-12-29.csv)
 
 ## Getting started
 
@@ -107,7 +111,7 @@ Accessibility is a powerful operating-system permission; the prototype's conserv
 
 ## Next steps
 
-- Expand the live Accessibility pilot into independently repeated trials, record latency, and test harmless tasks across additional apps.
+- Investigate the reproducible SwiftUI text-state divergence without weakening verification; expand to explicitly reviewed harmless tasks in additional apps and environments.
 - Improve expired-approval UX while retaining execution-layer rejection; validate Foundation Models behavior on a compatible Mac.
 - Evaluate intervention precision and interruption cost with consented user-study data.
 
