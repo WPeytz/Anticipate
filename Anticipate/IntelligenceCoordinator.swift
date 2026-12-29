@@ -35,6 +35,14 @@ final class IntelligenceCoordinator: ObservableObject {
     @Published private(set) var modelError: String?
     @Published private(set) var analyzingModel = false
 
+    @Published private(set) var nextAppForecast: NextAppPredictionEngine.Forecast?
+    @Published private(set) var predictionReport: NextAppPredictionEngine.Report?
+    @Published private(set) var predictionTransitionCount = 0
+
+    private var predictionEvents: [ContextEvent] = []
+    private var predictionHistory = NextAppPredictionEngine.History()
+    private var predictionReportAnchor: UUID?
+
     let computer = ComputerUseCoordinator()
     let accessibility = AccessibilityCoordinator()
 
@@ -128,8 +136,31 @@ final class IntelligenceCoordinator: ObservableObject {
                               events: activity.events, now: now, ownKey: ownKey)
     }
 
+    func runPredictionBenchmark() {
+        updatePrediction(now: Date())
+        predictionReport = NextAppPredictionEngine.evaluate(predictionHistory)
+        predictionReportAnchor = activity.events.last?.id
+    }
+
+    private func updatePrediction(now: Date) {
+        if predictionEvents != activity.events {
+            predictionEvents = activity.events
+            predictionHistory = NextAppPredictionEngine.history(predictionEvents,
+                excluding: NextAppPredictionEngine.excluded.union([ownKey]))
+            predictionTransitionCount = predictionHistory.transitions.count
+            if let anchor = predictionReportAnchor, !predictionEvents.contains(where: { $0.id == anchor }) {
+                predictionReport = nil
+                predictionReportAnchor = nil
+            }
+        }
+        nextAppForecast = activity.isMonitoring
+            ? NextAppPredictionEngine.forecast(predictionHistory, now: now)
+            : nil
+    }
+
     func refresh() {
         let now = Date()
+        updatePrediction(now: now)
         let context = snapshot(now: now)
         let updated = IntentEngine.infer(context)
         if updated.map({ $0.fingerprint + "|" + $0.title }) != candidates.map({ $0.fingerprint + "|" + $0.title }) {

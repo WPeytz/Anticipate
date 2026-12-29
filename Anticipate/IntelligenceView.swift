@@ -18,6 +18,7 @@ struct IntelligenceView: View {
                 Spacer()
                 Button { coordinator.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
             }
+            predictionPanel
             suggestionPanel
             ComputerUsePanel(computer: coordinator.computer)
             hypothesesPanel
@@ -27,6 +28,77 @@ struct IntelligenceView: View {
         .sheet(isPresented: $showApproval, onDismiss: { coordinator.computer.cancelReview() }) {
             ComputerUseApprovalView(intelligence: coordinator, computer: coordinator.computer, accent: accent)
         }
+    }
+
+    private var predictionPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Next app prediction", systemImage: "chart.bar.xaxis")
+                    .font(.title2.weight(.semibold))
+                Spacer()
+                Text("On-device").font(.caption).foregroundStyle(.secondary)
+            }
+            Text("Learns from your recorded foreground app switches. Predictions never trigger actions.")
+                .font(.callout).foregroundStyle(.secondary)
+            if let forecast = coordinator.nextAppForecast {
+                Text("After \(forecast.from)").font(.headline)
+                ForEach(Array(forecast.candidates.prefix(3))) { candidate in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(candidate.name)
+                            Spacer()
+                            Text(candidate.probability.formatted(.percent.precision(.fractionLength(1))))
+                                .monospacedDigit()
+                        }
+                        ProgressView(value: candidate.probability).tint(accent)
+                    }
+                }
+                Text("Estimated probabilities over previously observed destinations, not calibrated confidence.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("No current prediction. Enable activity monitoring, record at least 20 eligible switches and switch to an observed app.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Divider()
+            HStack {
+                Text("Prediction benchmark").font(.headline)
+                Spacer()
+                Button("Run local benchmark") { coordinator.runPredictionBenchmark() }
+                    .disabled(coordinator.predictionTransitionCount < 31)
+            }
+            Text("\(coordinator.predictionTransitionCount) eligible transitions in retained history. Train on the first 70%, predict the last 30% in order, then learn each outcome.")
+                .font(.caption).foregroundStyle(.secondary)
+            if let report = coordinator.predictionReport {
+                Text("Snapshot: \(report.training) training · \(report.test) test · \(report.unseen) unseen destinations")
+                    .font(.caption).foregroundStyle(.secondary)
+                ForEach(report.metrics) { result in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(result.method.label).font(.headline)
+                            Text("Top-3 \(result.top3)/\(result.trials) · MRR \(result.mrr.formatted(.number.precision(.fractionLength(3)))) · Brier \(result.brier.formatted(.number.precision(.fractionLength(3))))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing) {
+                            Text(result.accuracy.formatted(.percent.precision(.fractionLength(1))))
+                                .font(.title3.weight(.semibold)).monospacedDigit()
+                            Text("Top-1 · \(result.top1)/\(result.trials)")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Button("Copy aggregate results") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(report.summary, forType: .string)
+                }
+                Text("Retrospective replay on one user's history, not a prospective or population-wide accuracy claim. Copied results omit app names and timestamps.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("Requires at least 20 initial training transitions and 10 held-out transitions.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .intelligencePanel()
     }
 
     private var suggestionPanel: some View {

@@ -5,6 +5,34 @@
 	};
 	objectVersion = 56;
 	objects = {
+		0000000000000000000000A5 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "NextAppPredictionEngine.swift";
+			sourceTree = "<group>";
+		};
+		0000000000000000000000A6 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "NextAppPredictionTests.swift";
+			sourceTree = "<group>";
+		};
+		0000000000000000000000A7 = {
+			isa = "PBXBuildFile";
+			fileRef = "0000000000000000000000A5";
+		};
+		0000000000000000000000A8 = {
+			isa = "PBXBuildFile";
+			fileRef = "0000000000000000000000A5";
+		};
+		0000000000000000000000A9 = {
+			isa = "PBXBuildFile";
+			fileRef = "0000000000000000000000A5";
+		};
+		0000000000000000000000AA = {
+			isa = "PBXBuildFile";
+			fileRef = "0000000000000000000000A6";
+		};
 		000000000000000000000001 = {
 			isa = "PBXFileReference";
 			lastKnownFileType = "sourcecode.swift";
@@ -305,6 +333,7 @@
 		000000000000000000000032 = {
 			isa = "PBXGroup";
 			children = (
+				"0000000000000000000000A5",
 				"000000000000000000000001",
 				"000000000000000000000002",
 				"000000000000000000000003",
@@ -346,6 +375,7 @@
 		000000000000000000000033 = {
 			isa = "PBXGroup";
 			children = (
+				"0000000000000000000000A6",
 				"000000000000000000000022",
 				"000000000000000000000023",
 				"000000000000000000000024",
@@ -505,6 +535,7 @@
 			isa = "PBXSourcesBuildPhase";
 			buildActionMask = 2147483647;
 			files = (
+				"0000000000000000000000A7",
 				"000000000000000000000036",
 				"000000000000000000000037",
 				"000000000000000000000038",
@@ -681,6 +712,7 @@
 			isa = "PBXSourcesBuildPhase";
 			buildActionMask = 2147483647;
 			files = (
+				"0000000000000000000000A8",
 				"000000000000000000000058",
 				"000000000000000000000059",
 				"00000000000000000000005A",
@@ -833,6 +865,8 @@
 			isa = "PBXSourcesBuildPhase";
 			buildActionMask = 2147483647;
 			files = (
+				"0000000000000000000000A9",
+				"0000000000000000000000AA",
 				"00000000000000000000007A",
 				"00000000000000000000007B",
 				"00000000000000000000007C",
