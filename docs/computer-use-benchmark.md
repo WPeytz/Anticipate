@@ -310,6 +310,47 @@ Type `RUN` to explicitly authorize the fixed batch. Do not interact with target 
 
 Results in `ci-results/ax-real-*` contain incremental `report.json`, `environment.txt` and `summary.md` with expected and observed task postconditions, per-step receipts, approval timing, failure reason, and cleanup status. Failures are retained; incomplete runs, task mismatches and manual-required cleanup exit nonzero. Calculator's separate AX result is evidence about the displayed result using the same API as execution, while Apple Events supplies an independent TextEdit application-model observation; neither establishes broader user intent. No result from this suite should be pooled with the controlled fixture baseline without identifying the different task and verification definitions. Build success, app launch, and a successful AX request are not real-app task success.
 
+## Extended macOS app pilot (Finder, Notes, Numbers, Safari, Calendar)
+
+The extension is deliberately a separate pilot, with **no measured local results yet**. It does not change the five-task `run-ax-real.sh all` baseline or broaden the production Accessibility allow/block rules. It tests five new app targets at different evidence levels:
+
+| Target | Initial scenario | Evidence | Mutation |
+| --- | --- | --- | --- |
+| Finder | Production application policy rejects Finder | Direct production policy evaluation | None; Finder UI is never inspected |
+| Notes | Discover exactly one eligible search control | Read-only production AX inspection | None |
+| Numbers | Discover exactly one eligible Format control | Read-only production AX inspection | None |
+| Calendar | Discover exactly one eligible Week view control | Read-only production AX inspection | None |
+| Safari | Press a named button on a generated local HTML page | Separate AX page-title effect plus Apple Events exact URL identity check | Local synthetic page only |
+
+Discovery success does not imply the corresponding app workflow is achievable. Notes and Calendar storage/sync, Numbers cell editing, and Finder navigation require separate carefully scoped tasks and outcome oracles; this pilot does not create notes/events, edit cells, or alter the Finder block. Safari's outcome is a separate AX observation, not an independent visual oracle. The page has a randomized title, a single local button, a status marker and a content security policy blocking external resources. It requires the exact generated file URL, a single window/tab, foreground and process identity before inspection and again before approval. No coordinate click, network page, or JavaScript browser Automation execution is used by the runner. A mismatch or uncertain receipt is not retried. Safari is left for operator review rather than automatically closing a window.
+
+### Setup
+
+Finder policy-only test can run in the current account; no app permission or actual Finder launch is needed. **For the other four, create a separate standard local macOS account named `anticipatebench`.** Do not sign into iCloud, Apple Account, mail/calendar, browser sync or other personal accounts there. Use only a disposable local note, blank workbook and empty/local test calendars. This required username and explicit operator attestation are safeguards, not proof that the account is empty. Do not run these probes on personal or synced data.
+
+In that test account, clone the repository into a local developer directory, build and explicitly grant the real-app runner Accessibility permission:
+
+```bash
+git clone https://github.com/WPeytz/Anticipate.git
+cd Anticipate
+bash benchmarks/build-ax-real.sh
+bash benchmarks/run-ax-real.sh --request-accessibility
+```
+
+Open the indicated disposable app window before a discovery run: Notes (one window, synthetic local note), Numbers (one blank workbook, installed from the App Store if needed), Calendar (one window with local test calendars only). Quit Safari before its trial. Use English app labels for this initial profile; unknown/unsupported/ambiguous or truncated discovery fails closed.
+
+```bash
+bash benchmarks/run-ax-extended.sh Finder
+bash benchmarks/run-ax-extended.sh Notes
+bash benchmarks/run-ax-extended.sh Numbers
+bash benchmarks/run-ax-extended.sh Calendar
+bash benchmarks/run-ax-extended.sh Safari
+```
+
+Run one scope at a time; type `EXTEND` to authorize that bounded test. Safari requests Automation permission to verify the generated local file URL; review only that target's permission prompt. If the permission dialog changes the foreground window, the trial may stop; close the synthetic Safari page, check the grant, then start a fresh test. Do not interact with target apps while testing. Close the generated page yourself afterwards. No application cleanup is automated by this extension.
+
+Reports under `ci-results/ax-extended-*` contain one policy, discovery or task-effect scenario, explicit evidence classification in the summary, metadata-only role counts for discovery, receipt timing for Safari if executed, and the original source revision. Do not pool these with the 100-trial existing baseline. CI compiles the extension as part of the existing real-app runner, but does not execute permissioned trials. Next, inspect the first local output to choose narrowly scoped positive and negative tasks with independent model-state oracles in each app.
+
 ## Live Accessibility: repeatable interactive protocol
 
 The fixture is a minimal, inert AppKit app that exposes a button, checkbox, plain text field, secure field, disabled button and an inert potentially risky label. It has no network calls, accounts, real data or persistent state.
