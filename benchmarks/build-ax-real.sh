@@ -18,7 +18,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleVersion</key><string>1</string>
 <key>LSUIElement</key><true/>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
-<key>NSAppleEventsUsageDescription</key><string>Read and discard only the disposable TextEdit benchmark document to verify its independent application state.</string>
+<key>NSAppleEventsUsageDescription</key><string>Verify only the generated TextEdit document and generated local Safari page; discard the TextEdit document after the task.</string>
 </dict></plist>
 PLIST
 xattr -cr "$app"
