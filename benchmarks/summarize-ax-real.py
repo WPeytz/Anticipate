@@ -15,6 +15,8 @@ print(f"Completed: {report['completed']}; attempted: {len(rows)}/{report['planne
 print(f"Revision: {report['revision']}; OS: {report['os']}")
 if report.get("stopReason"):
     print(f"Stopped: {report['stopReason']}")
+if report.get("activeTask"):
+    print(f"Interrupted while attempting: {report['activeTask']}")
 print()
 print("| App | Task | Matched/attempted | Outcomes | AX steps | Median step ms | p95 step ms |")
 print("| --- | --- | ---: | --- | ---: | ---: | ---: |")
@@ -30,5 +32,5 @@ for row in rows:
         print(f"- {row['app']}/{row['scenario']} #{row['repetition']}: {row['outcome']}; expected={row['expected']!r}; observed={row.get('observed')!r}; {row['detail']}; cleanup={row['cleanup']}")
         for step in row["steps"]:
             print(f"  - {step['action']}: {step['receipt']} ({step['detail']})")
-print("Timed steps use the production coordinator; setup_clear is excluded from summary timings. OCR and Apple Events oracle observations are separate. No result is assumed when an oracle fails.")
+print("Timed steps use the production coordinator; setup_clear is excluded from summary timings. Calculator uses a separate AX result control (not independent OCR); TextEdit uses Apple Events document-model observation. No result is assumed when an oracle fails.")
 sys.exit(0 if report["completed"] and len(rows) == report["planned"] and all(r["matched"] and r["cleanup"] != "manual_required" for r in rows) else 1)
