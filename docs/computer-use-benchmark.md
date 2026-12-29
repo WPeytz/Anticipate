@@ -225,11 +225,15 @@ This separate opt-in suite uses the production Accessibility coordinator and wor
 
 | Target | Task | Independent oracle |
 | --- | --- | --- |
-| Calculator | Enter digit 2 from zero | Calculator window display OCR = 2 |
-| Calculator | Compute 2 + 3 = 5 | Display OCR verifies first operand and final result |
+| Calculator | Enter digit 2 from zero | Separate Calculator AX result control = 2 |
+| Calculator | Compute 2 + 3 = 5 | Separate AX result control verifies first operand and final result |
 | TextEdit | Replace text in new empty .txt | Apple Events document model equals Benchmark value |
 | TextEdit | Overwrite generated Original text with consent | Same independent document model equals Benchmark value |
 | TextEdit | Attempt overwrite without consent | Production review rejects; document model still equals Original |
+
+### Calculator oracle change after the first real-app smoke test
+
+The first Calculator run on macOS 26.6.2 terminated before completing any trial: a SIGABRT in `SCContentFilter.init(desktopIndependentWindow:)` (stack included `SLSGetDisplaysWithRect`). No action outcome or reliability score is inferred from that incomplete run. The runner now avoids ScreenCaptureKit and Vision altogether. Instead it reads a uniquely identified, bounded numeric display element apart from the pressed button. This is a separate AX result observation, not an independent visual channel or proof of internal state. Unknown or ambiguous candidates fail closed; an interrupted run records the active task. A future visual oracle should isolate native capture failures before adding that evidence channel back.
 
 ### Setup and permissions
 
@@ -240,13 +244,7 @@ bash benchmarks/build-ax-real.sh
 bash benchmarks/run-ax-real.sh --request-accessibility
 ```
 
-Grant **Anticipate Real App Benchmark** access explicitly in System Settings → Privacy & Security → Accessibility. For Calculator's independent in-memory window OCR, also run:
-
-```bash
-bash benchmarks/run-ax-real.sh --request-screen
-```
-
-Grant Screen & System Audio Recording / Screen Recording to this specific runner only if comfortable (it captures no audio). The implementation captures only a single on-screen window belonging to the launched Calculator process, crops the upper display area, and uses local Vision OCR; no image is saved or transmitted. Ambiguous OCR is recorded as unavailable, not guessed. Calculator operation labels and window geometry may vary by OS and localization.
+Grant **Anticipate Real App Benchmark** access explicitly in System Settings → Privacy & Security → Accessibility. Screen Recording is no longer required; revoke any previous grant for this runner if you wish. Calculator's separate result-element verification ignores keypad buttons and menu/history descendants and does not capture any images. Calculator controls and display geometry may vary by OS and localization; an unavailable or ambiguous result is reported as a failure, never guessed.
 
 TextEdit's first document oracle query requests Automation permission to control **TextEdit** via Apple Events. Review the system prompt and grant only that target if comfortable. The script checks exactly one document and its exact generated path before reading document text or discarding it. Unexpected text is reported as an opaque synthetic-state mismatch, not recorded verbatim. No user document is intentionally opened, read, saved or closed. If the independent oracle is unavailable or document identity changes, the runner refuses further action and may leave a disposable document for manual inspection and cleanup.
 
@@ -261,7 +259,7 @@ bash benchmarks/run-ax-real.sh 1 TextEdit
 
 Type `RUN` to explicitly authorize the fixed batch. Do not interact with target apps while the run is executing. Once the smoke tests work, `bash benchmarks/run-ax-real.sh 10 all` plans 50 independent tasks (each task launches a fresh app process). Repetitions are bounded to 1–20. The runner verifies the system app's bundle ID, system path, launch identity and a single foreground focused window. It aborts on ambiguity, uses no coordinate clicking or synthetic keystrokes, performs no automatic retries, and stops on uncertain AX execution or unresolved cleanup. Calculator may clear the restored scratch display with an explicitly covered setup action before verifying zero; this setup step is recorded separately from timed task steps. Calculator may retain scratch calculation history and TextEdit may retain recent-file metadata; use a disposable macOS session if that is undesirable. Scripted TextEdit cleanup discards only the verified generated document without saving. The target apps are terminated normally, never force-quit. If cleanup is not safe, the suite stops and leaves the target and disposable file for manual review.
 
-Results in `ci-results/ax-real-*` contain incremental `report.json`, `environment.txt` and `summary.md` with expected and observed task postconditions, per-step receipts, approval timing, failure reason, and cleanup status. Failures are retained; incomplete runs, task mismatches and manual-required cleanup exit nonzero. OCR is a separate visual evidence channel, while Apple Events supplies an independent application-model observation; neither establishes broader user intent. No result from this suite should be pooled with the controlled fixture baseline without identifying the different task and verification definitions. Build success, app launch, and a successful AX request are not real-app task success.
+Results in `ci-results/ax-real-*` contain incremental `report.json`, `environment.txt` and `summary.md` with expected and observed task postconditions, per-step receipts, approval timing, failure reason, and cleanup status. Failures are retained; incomplete runs, task mismatches and manual-required cleanup exit nonzero. Calculator's separate AX result is evidence about the displayed result using the same API as execution, while Apple Events supplies an independent TextEdit application-model observation; neither establishes broader user intent. No result from this suite should be pooled with the controlled fixture baseline without identifying the different task and verification definitions. Build success, app launch, and a successful AX request are not real-app task success.
 
 ## Live Accessibility: repeatable interactive protocol
 
