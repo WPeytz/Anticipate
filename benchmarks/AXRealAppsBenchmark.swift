@@ -706,6 +706,86 @@ private struct AXRealAppsBenchmark {
         }
     }
 
+    // Read-only structural diagnostics for the generated page after failed
+    // selection. Never traverse a foreign-PID or sensitive subtree; never
+    // read AXValue, export labels, or execute a control through this probe.
+    static func safariDiscovery(_ app: NSRunningApplication, target: AXApplicationTarget,
+                                page: URL, expectedTitle: String) throws -> String {
+        guard try singleTitle(app, target: target) == expectedTitle else {
+            throw Failure(message: "Safari title changed; diagnostic skipped.")
+        }
+        try safariOwnsPage(app, target: target, page: page)
+        let root = AXUIElementCreateApplication(target.pid)
+        _ = AXUIElementSetMessagingTimeout(root, 0.2)
+        func attr(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+            var value: CFTypeRef?
+            return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+        }
+        guard let focused = attr(root, "AXFocusedWindow"), CFGetTypeID(focused) == AXUIElementGetTypeID() else {
+            throw Failure(message: "Safari diagnostic window unavailable.")
+        }
+        let win = focused as! AXUIElement
+        var stack: [(AXUIElement, Int)] = [(win, 0)]
+        var counts: [String: Int] = [:]
+        var foreign = 0, hidden = 0, visited = 0, web = 0
+        var webChildren: [String] = []
+        var marker: [String] = []
+        var limited = false
+        let deadline = ProcessInfo.processInfo.systemUptime + 4
+        while let (element, depth) = stack.popLast() {
+            if visited >= 150 || ProcessInfo.processInfo.systemUptime >= deadline { limited = true; break }
+            visited += 1
+            var pid: pid_t = 0
+            guard AXUIElementGetPid(element, &pid) == .success, pid == target.pid else {
+                foreign += 1; continue
+            }
+            if (attr(element, "AXHidden") as? NSNumber)?.boolValue == true { hidden += 1; continue }
+            let role = attr(element, "AXRole") as? String ?? ""
+            let subrole = attr(element, "AXSubrole") as? String ?? ""
+            guard !AXControlSafety.isSensitive(role), !AXControlSafety.isSensitive(subrole) else { continue }
+            // Only count expected structural role categories, not arbitrary strings.
+            let known = ["AXWindow", "AXGroup", "AXScrollArea", "AXWebArea", "AXButton", "AXTextField",
+                         "AXStaticText", "AXToolbar", "AXTabGroup", "AXSplitGroup", "AXLayoutArea",
+                         "AXCheckBox", "AXRadioButton", "AXDisclosureTriangle", "AXTextArea", "AXMenu"]
+            counts[known.contains(role) ? role : "other", default: 0] += 1
+            if role == "AXButton" {
+                let nameMatches = ["AXTitle", "AXDescription", "AXPlaceholderValue"].filter {
+                    (attr(element, $0) as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) == "Benchmark marker"
+                }
+                let identifierMatches = (attr(element, "AXIdentifier") as? String) == "marker"
+                if !nameMatches.isEmpty || identifierMatches {
+                    var actions: CFArray?
+                    let press = AXUIElementCopyActionNames(element, &actions) == .success &&
+                        (actions as? [String])?.contains("AXPress") == true
+                    var enabled: CFTypeRef?
+                    let status = AXUIElementCopyAttributeValue(element, "AXEnabled" as CFString, &enabled)
+                    marker.append("depth=\(depth) nameSources=\(nameMatches.joined(separator: ",")) identifierMatches=\(identifierMatches) enabledStatus=\(status.rawValue) enabled=\((enabled as? NSNumber)?.boolValue.description ?? "unknown") press=\(press) geometryPresent=\(attr(element, "AXPosition") != nil && attr(element, "AXSize") != nil)")
+                }
+            }
+            if ["AXButton", "AXTextField", "AXTextArea", "AXStaticText", "AXCheckBox", "AXRadioButton",
+                "AXDisclosureTriangle", "AXMenu"].contains(role) { continue }
+            var count: CFIndex = 0
+            let status = AXUIElementGetAttributeValueCount(element, "AXChildren" as CFString, &count)
+            if role == "AXWebArea" {
+                web += 1
+                webChildren.append("depth=\(depth) status=\(status.rawValue) count=\(count)")
+            }
+            guard status == .success, count > 0 else { continue }
+            if depth >= 12 { limited = true; continue }
+            if count > 32 { limited = true }
+            var values: CFArray?
+            guard AXUIElementCopyAttributeValues(element, "AXChildren" as CFString, 0, min(count, 32), &values) == .success,
+                  let items = values as? [AXUIElement] else { limited = true; continue }
+            stack.append(contentsOf: items.reversed().map { ($0, depth + 1) })
+        }
+        guard try singleTitle(app, target: target) == expectedTitle,
+              let current = attr(root, "AXFocusedWindow"), CFGetTypeID(current) == AXUIElementGetTypeID(),
+              CFEqual(current, win) else { throw Failure(message: "Safari diagnostic window changed.") }
+        try safariOwnsPage(app, target: target, page: page)
+        let roles = counts.keys.sorted().map { "\($0):\(counts[$0] ?? 0)" }.joined(separator: ",")
+        return "Safari structural probe: visited=\(visited) foreignBoundaries=\(foreign) hidden=\(hidden) limited=\(limited) roles=\(roles) webAreas=\(web) webChildren=[\(webChildren.joined(separator: "; "))] syntheticMarkerCandidates=[\(marker.joined(separator: "; "))]."
+    }
+
     static func safariTrial(_ row: inout Trial, coordinator: AccessibilityCoordinator, id: String, dir: URL) async throws {
         guard NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty else {
             throw Failure(message: "Quit Safari first; an existing instance will not be attached.")
@@ -734,7 +814,7 @@ private struct AXRealAppsBenchmark {
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
         <title>\(title)</title></head><body>
         <h1>Anticipate local browser benchmark</h1>
-        <button id="marker" onclick="document.title='\(changed)'; document.getElementById('state').textContent='Changed';">Benchmark marker</button>
+        <button id="marker" aria-label="Benchmark marker" onclick="document.title='\(changed)'; document.getElementById('state').textContent='Changed';">Benchmark marker</button>
         <p id="state" aria-live="polite">Original</p></body></html>
         """
         try html.write(to: page, atomically: true, encoding: .utf8)
@@ -759,8 +839,17 @@ private struct AXRealAppsBenchmark {
             throw Failure(message: "Safari window title does not match the generated page.")
         }
         try safariOwnsPage(app, target: target, page: page)
-        try await prepare(coordinator, app: app, target: target, document: nil,
-                          selector: { $0.role == "AXButton" && $0.label == "Benchmark marker" }, operation: .press)
+        let initialWindowTitle = try singleTitle(app, target: target)
+        do {
+            try await prepare(coordinator, app: app, target: target, document: nil,
+                              selector: { $0.role == "AXButton" && $0.label == "Benchmark marker" }, operation: .press)
+        } catch {
+            // Diagnostics do not change production policy or retry a mutation.
+            let detail = error.localizedDescription
+            let diagnostic = (try? safariDiscovery(app, target: target, page: page,
+                                                    expectedTitle: initialWindowTitle)) ?? "Safari structural probe unavailable."
+            throw Failure(message: detail + " " + diagnostic)
+        }
         try safariOwnsPage(app, target: target, page: page)
         guard matchesTitle(try singleTitle(app, target: target), title) else {
             throw Failure(message: "Safari page changed before approval.")
