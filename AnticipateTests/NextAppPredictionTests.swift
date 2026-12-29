@@ -83,3 +83,109 @@ final class NextAppPredictionTests: XCTestCase {
         XCTAssertEqual(personalized.top1, personalized.trials)
     }
 }
+
+final class ProspectiveNextAppTests: XCTestCase {
+    private let epoch = Date(timeIntervalSinceReferenceDate: 700_000_000)
+
+    private func event(_ key: String?, _ seconds: Int, _ trigger: ContextEvent.Trigger = .activation) -> ContextEvent {
+        ContextEvent(timestamp: epoch.addingTimeInterval(Double(seconds)),
+                     applicationName: key ?? "Unknown", bundleIdentifier: key, trigger: trigger)
+    }
+
+    private func training() -> [ContextEvent] {
+        (0...40).map { event($0.isMultiple(of: 2) ? "a" : "b", $0 * 10) }
+    }
+
+    private func feed(_ event: ContextEvent, _ events: inout [ContextEvent],
+                      _ evaluation: inout ProspectiveNextAppEvaluation, delay: TimeInterval = 0.1) {
+        events.append(event)
+        evaluation.observe(event, history: NextAppPredictionEngine.history(events),
+                           clock: { event.timestamp.addingTimeInterval(delay) })
+    }
+
+    func testFirstObservationIssuesWithoutScoringAndUnseenCannotLeak() {
+        var events = training()
+        var evaluation = ProspectiveNextAppEvaluation()
+        feed(event("b", 410), &events, &evaluation)
+        XCTAssertEqual(evaluation.report.issued, 1)
+        XCTAssertEqual(evaluation.report.scored, 0)
+        feed(event("never-seen", 420), &events, &evaluation)
+        XCTAssertEqual(evaluation.report.scored, 1)
+        XCTAssertEqual(evaluation.report.unseen, 1)
+        XCTAssertTrue(evaluation.report.metrics.allSatisfy { $0.trials == 1 && $0.top3 == 0 })
+        XCTAssertTrue(evaluation.report.valid)
+        XCTAssertFalse(evaluation.report.summary.contains("never-seen"))
+    }
+
+    func testSuccessfulScoreUsesFrozenDistributionAndOwnAppDoesNotCount() {
+        var events = training()
+        var evaluation = ProspectiveNextAppEvaluation()
+        feed(event("b", 410), &events, &evaluation)
+        feed(event("com.williampeytz.Anticipate", 415), &events, &evaluation)
+        XCTAssertEqual(evaluation.report.issued, 1)
+        feed(event("a", 420), &events, &evaluation)
+        XCTAssertEqual(evaluation.report.scored, 1)
+        XCTAssertTrue(evaluation.report.metrics.allSatisfy { $0.top1 == 1 })
+        XCTAssertEqual(evaluation.report.unresolved, 1)
+    }
+
+    func testQueuedOutcomeCapturedBeforeIssuanceIsDiscarded() {
+        var events = training()
+        var evaluation = ProspectiveNextAppEvaluation()
+        feed(event("b", 410), &events, &evaluation, delay: 5)
+        feed(event("a", 412), &events, &evaluation, delay: 4)
+        XCTAssertEqual(evaluation.report.scored, 0)
+        XCTAssertEqual(evaluation.report.discarded, 1)
+        XCTAssertEqual(evaluation.report.unresolved, 1)
+    }
+
+    func testRepeatedAnchorRefreshesWithoutScoring() {
+        var events = training()
+        var evaluation = ProspectiveNextAppEvaluation()
+        feed(event("b", 410), &events, &evaluation)
+        feed(event("b", 420), &events, &evaluation)
+        XCTAssertEqual(evaluation.report.scored, 0)
+        XCTAssertEqual(evaluation.report.discarded, 1)
+        feed(event("a", 430), &events, &evaluation)
+        XCTAssertEqual(evaluation.report.scored, 1)
+    }
+
+    func testBoundariesAndPauseNeverScoreAcrossSessions() {
+        var events = training()
+        var evaluation = ProspectiveNextAppEvaluation()
+        feed(event("b", 410), &events, &evaluation)
+        feed(event(nil, 420), &events, &evaluation)
+        feed(event("a", 430), &events, &evaluation)
+        feed(event("b", 4200), &events, &evaluation)
+        feed(event("a", 4210, .resume), &events, &evaluation)
+        evaluation.interrupt()
+        feed(event("b", 4220), &events, &evaluation)
+        XCTAssertEqual(evaluation.report.scored, 0)
+        XCTAssertEqual(evaluation.report.discarded, 4)
+        XCTAssertTrue(evaluation.report.valid)
+    }
+
+    func testAggregateRoundTripDiscardsOrphanWithoutPersistingNames() throws {
+        var events = training()
+        var evaluation = ProspectiveNextAppEvaluation()
+        feed(event("b", 410), &events, &evaluation)
+        feed(event("private-app-identifier", 420), &events, &evaluation)
+        let data = try JSONEncoder().encode(evaluation.report)
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("private-app-identifier"))
+        let restored = try JSONDecoder().decode(ProspectiveNextAppEvaluation.Report.self, from: data)
+        XCTAssertTrue(restored.valid)
+        let restarted = ProspectiveNextAppEvaluation(report: restored)
+        XCTAssertEqual(restarted.report.scored, 1)
+        XCTAssertEqual(restarted.report.discarded, 1)
+        XCTAssertEqual(restarted.report.unresolved, 0)
+    }
+
+    func testColdStartDoesNotIssueOrScore() {
+        var events: [ContextEvent] = []
+        var evaluation = ProspectiveNextAppEvaluation()
+        feed(event("a", 0), &events, &evaluation)
+        feed(event("b", 10), &events, &evaluation)
+        XCTAssertEqual(evaluation.report.issued, 0)
+        XCTAssertEqual(evaluation.report.scored, 0)
+    }
+}
