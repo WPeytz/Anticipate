@@ -36,7 +36,7 @@ for row in rows:
             print(f"  - Structural AX discovery (limited={row.get('diagnosticLimited')}):")
             for node in row["discoveryDiagnostic"]:
                 if node["role"] in ("AXTextArea", "AXTextField", "AXStaticText") or node.get("valueKind") or node["valueSettable"]:
-                    print(f"    {node['path']} {node['role']}/{node['subrole']} label_sources={node['labelSources']} settable={node['valueSettable']} value_kind={node.get('valueKind')} value_shape={node.get('valueShape')} y={node.get('relativeCenterY')}")
+                    print(f"    {node['path']} {node['role']}/{node['subrole']} label_sources={node['labelSources']} settable={node['valueSettable']} enabled_status={node.get('enabledStatus')} enabled={node.get('enabledValue')} value_kind={node.get('valueKind')} value_shape={node.get('valueShape')} y={node.get('relativeCenterY')}")
         for step in row["steps"]:
             print(f"  - {step['action']}: {step['receipt']} ({step['detail']})")
 print("Timed steps use the production coordinator; setup_clear is excluded from summary timings. Calculator uses a separate AX result control (not independent OCR); TextEdit uses Apple Events document-model observation. No result is assumed when an oracle fails.")
