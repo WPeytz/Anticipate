@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 runner="$PWD/.build-benchmark/Anticipate Real App Benchmark.app"
 scope="${1:-}"
-case "$scope" in Finder|Notes|Numbers|Safari|Calendar) ;; *) echo "Use Finder, Notes, Numbers, Safari, or Calendar." >&2; exit 1;; esac
+case "$scope" in Finder|Notes|Numbers|Safari|Calendar|NotesSearch|NumbersToolbar|CalendarWeek) ;; *) echo "Use Finder, Notes, Numbers, Safari, Calendar, NotesSearch, NumbersToolbar, or CalendarWeek." >&2; exit 1;; esac
 [[ -d "$runner" ]] || { echo "Build first: bash benchmarks/build-ax-real.sh" >&2; exit 1; }
 [[ -t 0 ]] || { echo "Interactive approval required." >&2; exit 1; }
 if [[ "$scope" != Finder && "$(id -un)" != anticipatebench ]]; then
@@ -16,6 +16,9 @@ case "$scope" in
   Notes) echo "In the isolated account, manually open Notes with only a synthetic local note and one window. Read-only search-control discovery; no note is written." ;;
   Numbers) echo "In the isolated account, manually open a blank disposable workbook with one window. Read-only Format-control discovery; no cells are written." ;;
   Calendar) echo "In the isolated account, manually open Calendar with only local test calendars and one window. Read-only Week-view-control discovery; no event is created." ;;
+  NotesSearch) echo "Open one scratch Notes window with search collapsed. Approve one scoped Search button press; the runner will check for a revealed text control. No note or search text is written." ;;
+  NumbersToolbar) echo "Open one blank Numbers workbook. Read-only scoped Format control policy check; no formatting or cell edit." ;;
+  CalendarWeek) echo "Open one Calendar window with only local test calendars, select Day view manually. Approve one scoped Week button press; no event is changed." ;;
 esac
 echo "Do not connect iCloud or other accounts in the test user. Do not interact with target apps while the runner is executing."
 read -r -p "Type EXTEND to confirm the bounded test (and isolated-account conditions): " answer
