@@ -48,7 +48,9 @@ The optional model is advisory; it cannot directly choose or execute actions. Th
 
 ### Personal next-app prediction
 
-The Intelligence tab forecasts the next distinct foreground application from retained local activity. Run **Run local benchmark** to measure top-1/top-3 accuracy, mean reciprocal rank and Brier score against two baselines. All three are evaluated on the same chronological held-out transitions, predicting before learning each outcome. No personal accuracy is claimed until measured on an actual user's history.
+The Intelligence tab forecasts the next distinct foreground application from retained local activity. Run **Run local benchmark** to measure top-1/top-3 accuracy, mean reciprocal rank and Brier score against two baselines. All three are evaluated on the same chronological held-out transitions, predicting before learning each outcome. **First personal replay (29 December 2026):** 183 initial training transitions, 79 held-out transitions. Personalized top-3 **61/79 (77.2%)**, versus 49/79 (62.0%) frequency and 50/79 (63.3%) Markov. Frequency led top-1 (40/79, 50.6% vs 37/79, 46.8% personalized). Exploratory one-user replay, not a population-wide or prospective accuracy estimate.
+
+**Live prediction evaluation:** opt in to freeze predictions before subsequent observed app switches and accumulate aggregate-only results across sessions. Prospective results remain separate from replay; personal live measurements are pending.
 
 See [prediction benchmark methodology](docs/next-app-prediction.md) for reproduction instructions and limitations.
 
