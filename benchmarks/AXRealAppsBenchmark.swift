@@ -75,6 +75,10 @@ private enum TaskCase: String, CaseIterable {
 private struct AXRealAppsBenchmark {
     static func main() async {
         let args = CommandLine.arguments
+        if args.dropFirst().first == "--approve-extended-app-task" {
+            await extendedMain(args)
+            return
+        }
         if args.count == 2, args[1] == "--request-accessibility" {
             AccessibilityWorker.requestTrust()
             try? await Task.sleep(nanoseconds: 2_000_000_000)
@@ -568,4 +572,198 @@ private struct AXRealAppsBenchmark {
         if row.cleanup != "manual_required" { try? FileManager.default.removeItem(at: trialDir) }
         return row
     }
+    // Separate, opt-in expansion. Do not mix discovery or policy checks with
+    // the existing Calculator/TextEdit task-effect baseline.
+    static func extendedMain(_ args: [String]) async {
+        guard args.count == 6, args[1] == "--approve-extended-app-task",
+              ["Finder", "Safari", "Notes", "Numbers", "Calendar"].contains(args[3]),
+              args[5] == "disposable-account" else { return }
+        let dir = URL(fileURLWithPath: args[2], isDirectory: true)
+        let reportURL = dir.appendingPathComponent("report.json")
+        guard dir.lastPathComponent.hasPrefix("ax-extended-"),
+              FileManager.default.fileExists(atPath: dir.path),
+              !FileManager.default.fileExists(atPath: reportURL.path) else { return }
+        let scope = args[3]
+        var report = Report(revision: args[4], planned: 1)
+        func save() {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            do { try encoder.encode(report).write(to: reportURL, options: .atomic) }
+            catch { fputs("Unable to write extended report.\n", stderr) }
+        }
+        save()
+        // Finder is intentionally excluded from production cross-app AX.
+        // This scenario tests that exact policy without reading Finder's UI.
+        if scope == "Finder" {
+            var row = Trial(app: scope, scenario: "productionPolicyRejection", repetition: 1)
+            row.expected = "blocked"
+            row.observed = AXControlSafety.appAllowed(bundleID: "com.apple.finder") ? "allowed" : "blocked"
+            row.matched = row.observed == row.expected
+            row.outcome = row.matched ? "policy_matched" : "policy_mismatch"
+            row.detail = "Production app-allow policy only; no Finder window inspected or action attempted."
+            report.trials.append(row); report.completed = true; save(); return
+        }
+        // Operator attestation is not a technical proof of absence of synced data.
+        // A separate local macOS account is an additional fail-closed prerequisite.
+        guard NSUserName() == "anticipatebench" else {
+            report.stopReason = "Use an isolated local macOS account named anticipatebench, with no synced accounts or personal data."
+            save(); return
+        }
+        guard AccessibilityWorker.trusted() else {
+            report.stopReason = "Explicit Accessibility permission required."; save(); return
+        }
+        let ids = ["Safari": "com.apple.Safari", "Notes": "com.apple.Notes",
+                   "Numbers": "com.apple.iWork.Numbers", "Calendar": "com.apple.iCal"]
+        guard let id = ids[scope], AXControlSafety.appAllowed(bundleID: id) else {
+            report.stopReason = "Production application policy rejects this app."; save(); return
+        }
+        report.activeTask = scope; save()
+        var row = Trial(app: scope, scenario: scope == "Safari" ? "localButtonPress" : "controlDiscovery", repetition: 1)
+        row.expected = scope == "Safari" ? "changed" : "unique eligible candidate"
+        do {
+            let coordinator = AccessibilityCoordinator(store: AXAuditStore(fileURL: dir.appendingPathComponent("audit.json")))
+            if scope == "Safari" {
+                try await safariTrial(&row, coordinator: coordinator, id: id, dir: dir)
+            } else {
+                // These are read-only discovery probes in operator-prepared scratch
+                // windows. Never create notes, write cells, or modify calendars here.
+                let apps = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+                guard apps.count == 1, let app = apps.first, let url = app.bundleURL?.standardizedFileURL,
+                      let installed = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.standardizedFileURL,
+                      installed == url, Bundle(url: url)?.bundleIdentifier == id, let start = app.launchDate else {
+                    throw Failure(message: "Open exactly one instance of the installed target app in the isolated account.")
+                }
+                let target = AXApplicationTarget(pid: app.processIdentifier, bundleID: id, name: scope,
+                                                 launchDate: start, bundlePath: url.path)
+                guard app.activate(options: []) else { throw Failure(message: "Could not activate the scratch target.") }
+                try await sleep(900)
+                let title = try singleTitle(app, target: target)
+                coordinator.select(target)
+                coordinator.inspect()
+                try await waitIdle(coordinator)
+                guard let snapshot = coordinator.snapshot, !snapshot.truncated, snapshot.windowTitle == title,
+                      try singleTitle(app, target: target) == title else {
+                    throw Failure(message: "Production inspection unavailable, truncated or changed.")
+                }
+                // Compare exact known English labels; never export labels from the
+                // window. Non-English or differently exposed controls fail closed.
+                let labels: Set<String>
+                let operation: AXControlOperation
+                switch scope {
+                case "Notes":
+                    labels = ["search", "search notes", "search all notes"]
+                    operation = .replaceText
+                case "Numbers":
+                    labels = ["format", "format sidebar"]
+                    operation = .press
+                default:
+                    labels = ["week", "week view"]
+                    operation = .press
+                }
+                let candidates = snapshot.controls.filter {
+                    labels.contains(AXControlSafety.normalized($0.label)) && $0.operations.contains(operation)
+                }
+                row.observed = candidates.count == 1 ? "unique eligible candidate" : "missing or ambiguous"
+                row.matched = candidates.count == 1
+                row.outcome = row.matched ? "discovery_ready" : "discovery_not_ready"
+                let groups = Dictionary(grouping: snapshot.controls, by: { $0.role })
+                let counts = groups.keys.sorted().map { "\($0):\(groups[$0]?.count ?? 0)" }.joined(separator: ", ")
+                row.detail = "Read-only production inspection: \(snapshot.controls.count) controls, \(candidates.count) eligible candidates; roles: \(counts). No mutation or semantic oracle."
+                coordinator.cancelReview()
+            }
+        } catch {
+            // Fixed error messages contain no window titles or control values.
+            row.detail = error.localizedDescription
+            row.outcome = row.detail == "timeout" ? "timeout" : "setup_or_trial_error"
+        }
+        report.activeTask = nil
+        report.trials.append(row); report.completed = true; save()
+    }
+
+    // The local page is the only web content that this runner may inspect.
+    // Apple Events returns only a Boolean classification, never a browsing URL.
+    static func safariOwnsPage(_ app: NSRunningApplication, target: AXApplicationTarget, page: URL) throws {
+        guard stillOwned(app, target: target) else { throw Failure(message: "Safari process changed.") }
+        let escaped = page.absoluteString.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        let script = """
+        tell application id "com.apple.Safari"
+            if (count of windows) is not 1 then return "wrong"
+            if (count of tabs of window 1) is not 1 then return "wrong"
+            considering case
+                if (URL of current tab of window 1) is "\(escaped)" then return "owned"
+            end considering
+            return "wrong"
+        end tell
+        """
+        guard let compiled = NSAppleScript(source: script) else {
+            throw Failure(message: "Safari URL oracle unavailable.")
+        }
+        var error: NSDictionary?
+        let result = compiled.executeAndReturnError(&error)
+        guard error == nil, result.stringValue == "owned", stillOwned(app, target: target) else {
+            throw Failure(message: "Safari does not expose exactly the generated local page; grant Automation if prompted. No further action.")
+        }
+    }
+
+    static func safariTrial(_ row: inout Trial, coordinator: AccessibilityCoordinator, id: String, dir: URL) async throws {
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty,
+              let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.standardizedFileURL,
+              ["/Applications/Safari.app", "/System/Applications/Safari.app"].contains(appURL.path),
+              Bundle(url: appURL)?.bundleIdentifier == id else {
+            throw Failure(message: "Quit Safari first; only the installed system Safari can be launched.")
+        }
+        let title = "Anticipate Benchmark " + UUID().uuidString
+        let changed = title + " Changed"
+        let page = dir.appendingPathComponent("synthetic-page.html")
+        let html = """
+        <!doctype html><html lang="en"><head><meta charset="utf-8">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+        <title>\(title)</title></head><body>
+        <h1>Anticipate local browser benchmark</h1>
+        <button id="marker" onclick="document.title='\(changed)'; document.getElementById('state').textContent='Changed';">Benchmark marker</button>
+        <p id="state" aria-live="polite">Original</p></body></html>
+        """
+        try html.write(to: page, atomically: true, encoding: .utf8)
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        config.createsNewApplicationInstance = true
+        config.arguments = ["-ApplePersistenceIgnoreState", "YES"]
+        let app = try await NSWorkspace.shared.open([page], withApplicationAt: appURL, configuration: config)
+        row.cleanup = "operator_review"
+        guard app.bundleIdentifier == id, app.bundleURL?.standardizedFileURL == appURL, let start = app.launchDate else {
+            throw Failure(message: "Unexpected Safari process; no action.")
+        }
+        let target = AXApplicationTarget(pid: app.processIdentifier, bundleID: id, name: "Safari",
+                                         launchDate: start, bundlePath: appURL.path)
+        try await sleep(1200)
+        // Safari may append its app name to the window title, so accept only
+        // these two exact forms of our unpredictable synthetic title.
+        func matchesTitle(_ actual: String, _ expected: String) -> Bool {
+            actual == expected || actual == expected + " – Safari" || actual == expected + " — Safari"
+        }
+        guard matchesTitle(try singleTitle(app, target: target), title) else {
+            throw Failure(message: "Safari window title does not match the generated page.")
+        }
+        try safariOwnsPage(app, target: target, page: page)
+        try await prepare(coordinator, app: app, target: target, document: nil,
+                          selector: { $0.role == "AXButton" && $0.label == "Benchmark marker" }, operation: .press)
+        try safariOwnsPage(app, target: target, page: page)
+        guard matchesTitle(try singleTitle(app, target: target), title) else {
+            throw Failure(message: "Safari page changed before approval.")
+        }
+        let step = try await execute(coordinator, action: "press_local_marker", app: app, target: target)
+        row.steps.append(step)
+        guard step.receipt == "acceptedUnverified" || step.receipt == "verified" else {
+            throw Failure(message: "Safari action did not return an accepted receipt; no retry.")
+        }
+        try await sleep(500)
+        let observed = try singleTitle(app, target: target)
+        try safariOwnsPage(app, target: target, page: page)
+        row.observed = matchesTitle(observed, changed) ? "changed" : "not changed"
+        row.matched = row.observed == row.expected
+        row.outcome = row.matched ? "matched" : "outcome_mismatch"
+        row.detail = "Separate generated page-title effect via AX window observation; URL identity checked with Apple Events. Not an independent visual oracle. Close the generated page yourself."
+    }
+
 }

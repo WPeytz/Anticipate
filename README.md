@@ -87,6 +87,8 @@ The pilot is separate from the automated results; it is not an estimate of relia
 
 [100-trial real-app results, methodology and limitations](docs/computer-use-benchmark.md#real-app-local-baseline--29-december-2026) · [Aggregate CSV](benchmarks/results/ax-real-2026-12-29.csv)
 
+**Extended app pilot:** Finder policy rejection, Notes/Numbers/Calendar read-only control discovery, and an isolated Safari local-page button task. No local results yet; requires a dedicated test account for UI inspection. [Protocol](docs/computer-use-benchmark.md#extended-macos-app-pilot-finder-notes-numbers-safari-calendar).
+
 ## Getting started
 
 Requirements: macOS 13+ and Xcode 15+ for the baseline. Optional on-device model interpretation requires Xcode 26+, macOS 26+ and an available compatible system model.
