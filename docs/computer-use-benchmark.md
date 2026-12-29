@@ -340,6 +340,26 @@ Safari initially failed the system-path check: macOS resolved the Apple App Cryp
 
 The next diagnostic build distinguishes absent production snapshots from truncated snapshots and changed windows. It adds a same-process, bounded toolbar-only structural probe when discovery is not ready. The probe reports role categories and exact allowlisted attribute-match sources, enabled status, AXPress and AXValue settable flags, but does not read AXValue, export control labels, perform a mutation or convert a truncated production snapshot into a pass. These diagnostics are not new measured results. Notes search, Numbers format and Calendar week-view tasks are not yet demonstrated as actionable or semantically verified.
 
+### Scoped toolbar follow-up (experimental)
+
+The follow-up diagnostic at revision `f46497b` found: Notes Search is an enabled AXButton supporting AXPress, not AXValue replacement; Numbers Format is an enabled AXRadioButton with AXPress but production blocks its risky generic label, and the full window snapshot was truncated; Calendar Week is an enabled eligible AXRadioButton, but the full window snapshot was also truncated. The diagnostic toolbar scopes were not truncated. These are discovery findings, not task effects.
+
+The production coordinator now has an explicit toolbar-only research inspection used by this runner. Whole-window mode remains the default. The limited scope searches only known window/group containers and exactly one toolbar; document, table, list, menu, text and unknown branches are excluded. Completeness is relative to that declared scope, not the entire app. Approval requires a non-truncated scope and revalidates the original toolbar ancestor, control path, process, window, geometry and operations. Only reviewed button presses in Notes, Numbers and Calendar qualify; the existing label and app deny rules remain in force. No shell, coordinates, text replacement, cells or events are supported by this scope.
+
+Run one new scope at a time in the same isolated account:
+
+```bash
+bash benchmarks/run-ax-extended.sh NotesSearch
+bash benchmarks/run-ax-extended.sh NumbersToolbar
+bash benchmarks/run-ax-extended.sh CalendarWeek
+```
+
+- **NotesSearch:** open one scratch note with search collapsed. The runner presses exactly one named Search button, then inspects the same window and toolbar again for a uniquely named search text control. No text is entered; a missing postcondition is a mismatch.
+- **NumbersToolbar:** open one blank workbook. Find the exact enabled Format radio in the complete toolbar scope and confirm the production label policy still denies it. No press, no formatting. This is a new expected policy outcome, not a workaround or positive Numbers task.
+- **CalendarWeek:** select Day view manually in the local calendar account first. The runner checks Day selected and Week unselected using the two exact named radio controls' binary AXValue, presses Week once through the production coordinator, and re-inspects the same window to check Day unselected and Week selected. This is a same-API control-state oracle, not calendar-model or visual verification.
+
+All three remain local pilot scenarios until measured. Do not retry an uncertain mutation or pool these outcomes with the historical discovery failures, Safari task or 100-trial baseline.
+
 ### Setup
 
 Finder policy-only test can run in the current account; no app permission or actual Finder launch is needed. **For the other four, create a separate standard local macOS account named `anticipatebench`.** Do not sign into iCloud, Apple Account, mail/calendar, browser sync or other personal accounts there. Use only a disposable local note, blank workbook and empty/local test calendars. This required username and explicit operator attestation are safeguards, not proof that the account is empty. Do not run these probes on personal or synced data.

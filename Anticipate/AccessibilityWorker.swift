@@ -50,9 +50,9 @@ final class AccessibilityWorker: @unchecked Sendable {
         }
     }
 
-    func inspect(_ target: AXApplicationTarget) async throws -> AXInspectionSnapshot {
+    func inspect(_ target: AXApplicationTarget, toolbarOnly: Bool = false) async throws -> AXInspectionSnapshot {
         #if AX_RESEARCH_BUILD
-        return try await run { try self.inspectSync(target) }
+        return try await run { try self.inspectSync(target, toolbarOnly: toolbarOnly) }
         #else
         throw AccessibilityError.unavailable("Use the Anticipate Accessibility scheme for cross-app inspection.")
         #endif
@@ -99,6 +99,7 @@ final class AccessibilityWorker: @unchecked Sendable {
         let window: AXUIElement
         let windowFrame: CGRect
         let controls: [UUID: LiveControl]
+        let toolbarRoot: AXUIElement?
     }
 
     private struct Prepared {
@@ -157,14 +158,18 @@ final class AccessibilityWorker: @unchecked Sendable {
         return CGRect(origin: point, size: dimensions)
     }
 
-    private func children(_ element: AXUIElement, limit: Int = 32) -> ([AXUIElement], Bool) {
+    private func children(_ element: AXUIElement, limit: Int = 32, strict: Bool = false) -> ([AXUIElement], Bool) {
         var count: CFIndex = 0
-        guard AXUIElementGetAttributeValueCount(element, "AXChildren" as CFString, &count) == .success,
-              count > 0 else { return ([], false) }
+        let status = AXUIElementGetAttributeValueCount(element, "AXChildren" as CFString, &count)
+        guard status == .success else {
+            return ([], strict && status != .attributeUnsupported && status != .noValue)
+        }
+        guard count > 0 else { return ([], false) }
         var values: CFArray?
         guard AXUIElementCopyAttributeValues(element, "AXChildren" as CFString, 0,
                                             min(count, limit), &values) == .success else { return ([], true) }
-        return (values as? [AXUIElement] ?? [], count > limit)
+        let items = values as? [AXUIElement] ?? []
+        return (items, count > limit || (strict && items.count != min(count, limit)))
     }
 
     private func label(_ element: AXUIElement, target: AXApplicationTarget) -> String {
@@ -212,10 +217,13 @@ final class AccessibilityWorker: @unchecked Sendable {
         return AXUIElementGetPid(element, &actual) == .success && actual == pid
     }
 
-    private func inspectSync(_ target: AXApplicationTarget) throws -> AXInspectionSnapshot {
+    private func inspectSync(_ target: AXApplicationTarget, toolbarOnly: Bool) throws -> AXInspectionSnapshot {
         session = nil
         prepared = nil
         try requireTrustAndProcess(target)
+        guard !toolbarOnly || AXControlSafety.toolbarScopeAllowed(bundleID: target.bundleID) else {
+            throw AccessibilityError.unavailable("Toolbar inspection is unavailable for this application.")
+        }
         let root = AXUIElementCreateApplication(target.pid)
         _ = AXUIElementSetMessagingTimeout(root, 0.20)
         guard let win = window(root), belongs(win, pid: target.pid), let bounds = rect(win),
@@ -227,27 +235,41 @@ final class AccessibilityWorker: @unchecked Sendable {
             throw AccessibilityError.unavailable("Security-sensitive windows are not inspected.")
         }
         let deadline = Date().addingTimeInterval(4)
-        var stack: [(AXUIElement, [Int])] = [(win, [])]
+        var stack: [(AXUIElement, [Int], Bool)] = [(win, [], false)]
+        var toolbarRoot: AXUIElement?
+        var toolbarCount = 0
+        // The narrow scope covers only toolbars below these container roles;
+        // document, table, list, menu, text and unknown branches are excluded.
+        let toolbarContainers = Set(["AXWindow", "AXGroup", "AXSplitGroup", "AXTabGroup", "AXLayoutArea", "AXToolbar", "AXRadioGroup"])
         var visited = 0
         var limited = false
         var descriptions: [AXControlDescription] = []
         var handles: [UUID: LiveControl] = [:]
         let interactive = Set(["AXButton", "AXCheckBox", "AXRadioButton", "AXDisclosureTriangle", "AXTextField", "AXTextArea"])
 
-        while let (element, path) = stack.popLast() {
+        while let (element, path, toolbarAncestor) = stack.popLast() {
             if Date() >= deadline || visited >= 150 || descriptions.count >= 40 { limited = true; break }
             visited += 1
-            guard belongs(element, pid: target.pid), bool(element, "AXHidden") != true else { continue }
+            guard belongs(element, pid: target.pid) else { if toolbarOnly { limited = true }; continue }
+            guard bool(element, "AXHidden") != true else { continue }
             let role = string(element, "AXRole") ?? ""
             let subrole = string(element, "AXSubrole") ?? ""
             guard !AXControlSafety.isSensitive(role), !AXControlSafety.isSensitive(subrole) else { continue }
 
-            if interactive.contains(role) {
+            let inToolbar = toolbarAncestor || role == "AXToolbar"
+            if toolbarOnly && role == "AXToolbar" {
+                toolbarCount += 1
+                if toolbarRoot == nil { toolbarRoot = element }
+            }
+            if toolbarOnly && !inToolbar && !toolbarContainers.contains(role) { continue }
+
+            if interactive.contains(role) && (!toolbarOnly || inToolbar) {
                 let name = label(element, target: target)
                 if !name.isEmpty, name.count <= 160, !AXControlSafety.isSensitive(name),
                    let frame = rect(element), frame.intersects(bounds) {
                     let enabled = effectivelyEnabled(element, target: target, role: role, subrole: subrole, label: name)
-                    let choices = operations(element, target: target, role: role, subrole: subrole, label: name)
+                    let advertised = operations(element, target: target, role: role, subrole: subrole, label: name)
+                    let choices = toolbarOnly ? advertised.filter { $0 == .press } : advertised
                     let description = AXControlDescription(id: UUID(), path: path, role: role, subrole: subrole,
                                                            label: name, enabled: enabled, operations: choices)
                     descriptions.append(description)
@@ -257,10 +279,11 @@ final class AccessibilityWorker: @unchecked Sendable {
                 // Do not descend into editable fields or controls (text/values are not read during inspection).
                 continue
             }
-            if path.count >= 9 { limited = true; continue }
-            let (items, clipped) = children(element)
+            if toolbarOnly && !toolbarContainers.contains(role) { continue }
+            if path.count >= (toolbarOnly ? 12 : 9) { limited = true; continue }
+            let (items, clipped) = children(element, strict: toolbarOnly)
             if clipped { limited = true }
-            for (index, child) in items.enumerated().reversed() { stack.append((child, path + [index])) }
+            for (index, child) in items.enumerated().reversed() { stack.append((child, path + [index], inToolbar)) }
         }
 
         try requireTrustAndProcess(target)
@@ -268,13 +291,14 @@ final class AccessibilityWorker: @unchecked Sendable {
               (string(current, "AXTitle") ?? "") == title, rect(current) == bounds else {
             throw AccessibilityError.unavailable("The target window changed during inspection. Inspect again.")
         }
+        if toolbarOnly && toolbarCount != 1 { limited = true }
         let snapshot = AXInspectionSnapshot(id: UUID(), application: target,
                                             windowTitle: String(title.prefix(200)), controls: descriptions,
-                                            inspectedAt: Date(), truncated: limited)
+                                            inspectedAt: Date(), truncated: limited, toolbarOnly: toolbarOnly)
         // Store the exact title separately? Titles longer than preview are rejected
         // because the approved display would not identify the full target.
         guard title.count <= 200 else { throw AccessibilityError.unavailable("Window title is too long to review safely.") }
-        session = Session(description: snapshot, root: root, window: win, windowFrame: bounds, controls: handles)
+        session = Session(description: snapshot, root: root, window: win, windowFrame: bounds, controls: handles, toolbarRoot: toolbarOnly ? toolbarRoot : nil)
         return snapshot
     }
 
@@ -288,18 +312,32 @@ final class AccessibilityWorker: @unchecked Sendable {
               let original = session.controls[controlID] else {
             throw AccessibilityError.unavailable("The inspected window changed. Inspect again.")
         }
+        if session.description.toolbarOnly {
+            guard !session.description.truncated, operation == .press, session.toolbarRoot != nil,
+                  AXControlSafety.toolbarScopeAllowed(bundleID: target.bundleID) else {
+                throw AccessibilityError.unavailable("Toolbar inspection is incomplete or operation unsupported.")
+            }
+        }
         var element = win
+        var toolbarVerified = false
         for index in original.description.path {
-            let (items, _) = children(element)
-            guard items.indices.contains(index) else { throw AccessibilityError.unavailable("Control path changed. Inspect again.") }
+            let (items, clipped) = children(element, strict: session.description.toolbarOnly)
+            guard items.indices.contains(index), !session.description.toolbarOnly || !clipped else {
+                throw AccessibilityError.unavailable("Control path changed or became incomplete. Inspect again.")
+            }
             element = items[index]
             guard belongs(element, pid: target.pid), bool(element, "AXHidden") != true,
                   !AXControlSafety.isSensitive(string(element, "AXRole") ?? ""),
                   !AXControlSafety.isSensitive(string(element, "AXSubrole") ?? "") else {
                 throw AccessibilityError.unavailable("A control ancestor is hidden, sensitive, or belongs to another process.")
             }
+            if session.description.toolbarOnly, let originalToolbar = session.toolbarRoot,
+               string(element, "AXRole") == "AXToolbar", CFEqual(element, originalToolbar) {
+                toolbarVerified = true
+            }
         }
-        guard CFEqual(element, original.element), belongs(element, pid: target.pid),
+        guard (!session.description.toolbarOnly || toolbarVerified),
+              CFEqual(element, original.element), belongs(element, pid: target.pid),
               string(element, "AXRole") == original.description.role,
               (string(element, "AXSubrole") ?? "") == original.description.subrole,
               label(element, target: target) == original.description.label,
@@ -354,7 +392,8 @@ final class AccessibilityWorker: @unchecked Sendable {
 
     private func executeSync(_ plan: AXReviewedPlan) throws -> AXExecutionReceipt {
         guard let prepared, prepared.plan.id == plan.id, let session,
-              session.description.id == plan.snapshotID, Date() < plan.expiresAt else {
+              session.description.id == plan.snapshotID, session.description.toolbarOnly == plan.toolbarOnly,
+              Date() < plan.expiresAt else {
             throw AccessibilityError.unavailable("The worker approval is stale or already used.")
         }
         self.prepared = nil // one-shot even on errors

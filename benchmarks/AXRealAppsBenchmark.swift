@@ -576,14 +576,16 @@ private struct AXRealAppsBenchmark {
     // the existing Calculator/TextEdit task-effect baseline.
     static func extendedMain(_ args: [String]) async {
         guard args.count == 6, args[1] == "--approve-extended-app-task",
-              ["Finder", "Safari", "Notes", "Numbers", "Calendar"].contains(args[3]),
+              ["Finder", "Safari", "Notes", "Numbers", "Calendar", "NotesSearch", "NumbersToolbar", "CalendarWeek"].contains(args[3]),
               args[5] == "disposable-account" else { return }
         let dir = URL(fileURLWithPath: args[2], isDirectory: true)
         let reportURL = dir.appendingPathComponent("report.json")
         guard dir.lastPathComponent.hasPrefix("ax-extended-"),
               FileManager.default.fileExists(atPath: dir.path),
               !FileManager.default.fileExists(atPath: reportURL.path) else { return }
-        let scope = args[3]
+        let request = args[3]
+        let scope = ["NotesSearch": "Notes", "NumbersToolbar": "Numbers", "CalendarWeek": "Calendar"][request] ?? request
+        let scoped = request != scope
         var report = Report(revision: args[4], planned: 1)
         func save() {
             let encoder = JSONEncoder()
@@ -618,8 +620,9 @@ private struct AXRealAppsBenchmark {
             report.stopReason = "Production application policy rejects this app."; save(); return
         }
         report.activeTask = scope; save()
-        var row = Trial(app: scope, scenario: scope == "Safari" ? "localButtonPress" : "controlDiscovery", repetition: 1)
-        row.expected = scope == "Safari" ? "changed" : "unique eligible candidate"
+        let scenario = ["NotesSearch": "notesSearchReveal", "NumbersToolbar": "numbersFormatBlocked", "CalendarWeek": "calendarWeekSelection"][request] ?? (scope == "Safari" ? "localButtonPress" : "controlDiscovery")
+        var row = Trial(app: scope, scenario: scenario, repetition: 1)
+        row.expected = ["NotesSearch": "search field revealed", "NumbersToolbar": "format blocked", "CalendarWeek": "week selected"][request] ?? (scope == "Safari" ? "changed" : "unique eligible candidate")
         do {
             let coordinator = AccessibilityCoordinator(store: AXAuditStore(fileURL: dir.appendingPathComponent("audit.json")))
             if scope == "Safari" {
@@ -638,6 +641,11 @@ private struct AXRealAppsBenchmark {
                 guard app.activate(options: []) else { throw Failure(message: "Could not activate the scratch target.") }
                 try await sleep(900)
                 let title = try singleTitle(app, target: target)
+                if scoped {
+                    try await scopedToolbarTrial(&row, coordinator: coordinator, app: app, target: target, request: request)
+                    report.activeTask = nil
+                    report.trials.append(row); report.completed = true; save(); return
+                }
                 coordinator.select(target)
                 coordinator.inspect()
                 try await waitIdle(coordinator)
@@ -695,6 +703,165 @@ private struct AXRealAppsBenchmark {
         }
         report.activeTask = nil
         report.trials.append(row); report.completed = true; save()
+    }
+
+    // This oracle reads exactly the Day/Week radio control's binary AXValue.
+    // It never reads document, event or search text, and does not issue AX actions.
+    static func calendarRadioState(_ app: NSRunningApplication, target: AXApplicationTarget,
+                                   snapshot: AXInspectionSnapshot, label: String) throws -> Int {
+        guard target.bundleID == "com.apple.iCal", snapshot.application == target, snapshot.toolbarOnly,
+              !snapshot.truncated, ["day", "week"].contains(label),
+              try singleTitle(app, target: target) == snapshot.windowTitle else {
+            throw Failure(message: "Calendar selection observation unavailable.")
+        }
+        let choices = snapshot.controls.filter {
+            $0.role == "AXRadioButton" && [label, label + " view"].contains(AXControlSafety.normalized($0.label))
+        }
+        guard choices.count == 1, let choice = choices.first else {
+            throw Failure(message: "Calendar Day/Week radio choice missing or ambiguous.")
+        }
+        let root = AXUIElementCreateApplication(target.pid)
+        _ = AXUIElementSetMessagingTimeout(root, 0.2)
+        func attr(_ item: AXUIElement, _ key: String) -> CFTypeRef? {
+            var value: CFTypeRef?
+            return AXUIElementCopyAttributeValue(item, key as CFString, &value) == .success ? value : nil
+        }
+        guard let focused = attr(root, "AXFocusedWindow"), CFGetTypeID(focused) == AXUIElementGetTypeID() else {
+            throw Failure(message: "Calendar focused window unavailable.")
+        }
+        let win = focused as! AXUIElement
+        var node = win
+        var inToolbar = false
+        for index in choice.path {
+            var count: CFIndex = 0
+            var children: CFArray?
+            guard AXUIElementGetAttributeValueCount(node, "AXChildren" as CFString, &count) == .success,
+                  count > 0, count <= 32, index >= 0, index < count,
+                  AXUIElementCopyAttributeValues(node, "AXChildren" as CFString, 0, count, &children) == .success,
+                  let items = children as? [AXUIElement], items.indices.contains(index) else {
+                throw Failure(message: "Calendar selection path changed.")
+            }
+            node = items[index]
+            var pid: pid_t = 0
+            guard AXUIElementGetPid(node, &pid) == .success, pid == target.pid,
+                  (attr(node, "AXHidden") as? NSNumber)?.boolValue != true else {
+                throw Failure(message: "Calendar selection path hidden or changed.")
+            }
+            let role = attr(node, "AXRole") as? String ?? ""
+            let subrole = attr(node, "AXSubrole") as? String ?? ""
+            guard !AXControlSafety.isSensitive(role), !AXControlSafety.isSensitive(subrole) else {
+                throw Failure(message: "Calendar selection path sensitive.")
+            }
+            if role == "AXToolbar" { inToolbar = true }
+        }
+        let liveLabel = ["AXTitle", "AXDescription", "AXPlaceholderValue"].compactMap {
+            (attr(node, $0) as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        }.first { !$0.isEmpty }
+        guard inToolbar, (attr(node, "AXRole") as? String) == "AXRadioButton",
+              liveLabel == choice.label, let state = (attr(node, "AXValue") as? NSNumber)?.intValue,
+              state == 0 || state == 1,
+              try singleTitle(app, target: target) == snapshot.windowTitle,
+              let current = attr(root, "AXFocusedWindow"), CFGetTypeID(current) == AXUIElementGetTypeID(),
+              CFEqual(current, win) else { throw Failure(message: "Calendar binary radio observation unavailable.") }
+        return state
+    }
+
+    static func scopedToolbarTrial(_ row: inout Trial, coordinator: AccessibilityCoordinator,
+                                   app: NSRunningApplication, target: AXApplicationTarget, request: String) async throws {
+        let initialTitle = try singleTitle(app, target: target)
+        let root = AXUIElementCreateApplication(target.pid)
+        _ = AXUIElementSetMessagingTimeout(root, 0.2)
+        func focusedWindow() throws -> AXUIElement {
+            _ = try singleTitle(app, target: target)
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(root, "AXFocusedWindow" as CFString, &value) == .success,
+                  let value, CFGetTypeID(value) == AXUIElementGetTypeID() else {
+                throw Failure(message: "Scoped pilot focused window unavailable.")
+            }
+            return value as! AXUIElement
+        }
+        let originalWindow = try focusedWindow()
+        func inspect() async throws -> AXInspectionSnapshot {
+            guard CFEqual(try focusedWindow(), originalWindow) else { throw Failure(message: "Scoped pilot window changed.") }
+            let title = try singleTitle(app, target: target)
+            coordinator.select(target)
+            coordinator.inspectToolbar()
+            try await waitIdle(coordinator)
+            guard let snapshot = coordinator.snapshot, snapshot.toolbarOnly, !snapshot.truncated,
+                  snapshot.windowTitle == title, try singleTitle(app, target: target) == title,
+                  CFEqual(try focusedWindow(), originalWindow) else {
+                throw Failure(message: "Complete, unique toolbar scope unavailable; no further action.")
+            }
+            return snapshot
+        }
+        func matches(_ c: AXControlDescription, labels: Set<String>) -> Bool {
+            labels.contains(AXControlSafety.normalized(c.label))
+        }
+        let snapshot = try await inspect()
+        let labels: Set<String> = request == "NotesSearch" ? ["search", "search notes", "search all notes"] :
+            (request == "CalendarWeek" ? ["week", "week view"] : ["format", "format sidebar"])
+        let role = request == "NotesSearch" ? "AXButton" : "AXRadioButton"
+        let candidates = snapshot.controls.filter { $0.role == role && matches($0, labels: labels) }
+        guard candidates.count == 1, let candidate = candidates.first, candidate.enabled else {
+            throw Failure(message: "Unique enabled scoped toolbar target unavailable.")
+        }
+        if request == "NumbersToolbar" {
+            // The generic Format deny policy is deliberately retained. This
+            // scenario is a policy outcome, not a formatting task effect.
+            row.matched = !candidate.operations.contains(.press) &&
+                !AXControlSafety.permits(operation: .press, role: candidate.role, subrole: candidate.subrole, label: candidate.label)
+            row.observed = row.matched ? "format blocked" : "unexpected eligibility"
+            row.outcome = row.matched ? "policy_matched" : "policy_mismatch"
+            row.detail = "Complete scoped toolbar; exact enabled Format radio found. No press, no cell edit."
+            coordinator.cancelReview()
+            return
+        }
+        guard candidate.operations.contains(.press), try singleTitle(app, target: target) == initialTitle else {
+            throw Failure(message: "Scoped press not eligible or window changed.")
+        }
+        func searchFields(_ snap: AXInspectionSnapshot) -> [AXControlDescription] {
+            snap.controls.filter { ($0.role == "AXTextField" || $0.role == "AXTextArea") && matches($0, labels: labels) }
+        }
+        if request == "NotesSearch" {
+            guard searchFields(snapshot).isEmpty else { throw Failure(message: "Collapse the synthetic Notes search first.") }
+        } else {
+            guard try calendarRadioState(app, target: target, snapshot: snapshot, label: "day") == 1,
+                  try calendarRadioState(app, target: target, snapshot: snapshot, label: "week") == 0 else {
+                throw Failure(message: "Select Day view manually before starting CalendarWeek.")
+            }
+        }
+        coordinator.prepare(control: candidate, operation: .press, replacement: nil, allowReplaceExisting: false)
+        try await waitIdle(coordinator)
+        guard coordinator.plan?.toolbarOnly == true, CFEqual(try focusedWindow(), originalWindow) else {
+            throw Failure(message: "Scoped toolbar review unavailable or changed.")
+        }
+        if request == "CalendarWeek" {
+            guard try calendarRadioState(app, target: target, snapshot: snapshot, label: "day") == 1,
+                  try calendarRadioState(app, target: target, snapshot: snapshot, label: "week") == 0 else {
+                throw Failure(message: "Calendar selection changed before approval.")
+            }
+        }
+        let step = try await execute(coordinator, action: request == "NotesSearch" ? "press_search" : "press_week",
+                                     app: app, target: target)
+        row.steps.append(step)
+        guard step.receipt == "acceptedUnverified" || step.receipt == "verified" else {
+            throw Failure(message: "Scoped toolbar action rejected or uncertain; no retry.")
+        }
+        try await sleep(500)
+        let after = try await inspect()
+        if request == "NotesSearch" {
+            row.matched = searchFields(after).count == 1
+            row.observed = row.matched ? "search field revealed" : "search field not uniquely observed"
+            row.detail = "Fresh same-window toolbar inspection checked whether a named search text control was revealed. No note or search text was written."
+        } else {
+            let day = try calendarRadioState(app, target: target, snapshot: after, label: "day")
+            let week = try calendarRadioState(app, target: target, snapshot: after, label: "week")
+            row.matched = day == 0 && week == 1
+            row.observed = row.matched ? "week selected" : "week selection not observed"
+            row.detail = "Separate read-only Day/Week AX radio-state observation; same Accessibility API, not an independent calendar model oracle. No event edited."
+        }
+        row.outcome = row.matched ? "matched" : "outcome_mismatch"
+        coordinator.cancelReview()
     }
 
     // Structural diagnosis restricted to the same foreground scratch window,

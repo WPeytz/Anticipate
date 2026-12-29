@@ -31,11 +31,13 @@ struct AXInspectionSnapshot: Equatable {
     let controls: [AXControlDescription]
     let inspectedAt: Date
     let truncated: Bool
+    var toolbarOnly: Bool = false
 }
 
 struct AXReviewedPlan: Identifiable {
     let id: UUID
     let snapshotID: UUID
+    let toolbarOnly: Bool
     let application: AXApplicationTarget
     let windowTitle: String
     let control: AXControlDescription
@@ -53,6 +55,7 @@ struct AXReviewedPlan: Identifiable {
          linkedSuggestionID: UUID?, now: Date = Date()) {
         id = UUID()
         snapshotID = snapshot.id
+        toolbarOnly = snapshot.toolbarOnly
         application = snapshot.application
         windowTitle = snapshot.windowTitle
         self.control = control
@@ -77,6 +80,9 @@ enum AXApprovalGuard {
               AXControlSafety.permits(operation: plan.operation, role: plan.control.role,
                                        subrole: plan.control.subrole, label: plan.control.label) else {
             return "This control or operation is not supported."
+        }
+        if plan.toolbarOnly, (!AXControlSafety.toolbarScopeAllowed(bundleID: plan.application.bundleID) || plan.operation != .press) {
+            return "Toolbar scope allows only reviewed presses in supported apps."
         }
         if plan.operation == .replaceText {
             guard let text = plan.replacement, AXControlSafety.validText(text),
@@ -121,6 +127,11 @@ enum AXControlSafety {
                        "iterm", "1password", "bitwarden", "lastpass", "dashlane",
                        "com.williampeytz.anticipate"]
         return !id.isEmpty && !blocked.contains { id.contains($0) }
+    }
+
+    // Explicit, narrow research scope. This does not bypass label policy.
+    static func toolbarScopeAllowed(bundleID: String) -> Bool {
+        ["com.apple.Notes", "com.apple.iWork.Numbers", "com.apple.iCal"].contains(bundleID)
     }
 
     /// TextEdit exposes its document text area through a stable AXIdentifier
