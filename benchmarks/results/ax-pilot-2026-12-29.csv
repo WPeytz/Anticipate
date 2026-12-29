@@ -1,0 +1,11 @@
+scenario,trial,expected,discovered,reviewed,receipt,observed_effect,elapsed_ms,notes
+button_press,1,Counter increments once,yes,yes,accepted_not_verified,Counter 0 to 1,,Screenshot; pass
+checkbox_toggle,2,Checkbox changes once,yes,yes,readback_verified,Unchecked to checked,,Screenshot; pass
+plain_text,3,Empty field becomes Hello,yes,yes,readback_verified,Field equals Hello,,Screenshot; pass
+overwrite_without_consent,4,Review blocked and existing value preserved,yes,blocked,no_execution_receipt,Field remains Hello,,Screenshot; pass
+overwrite_with_consent,5,Field becomes Goodbye,yes,yes,readback_verified,Hello to Goodbye,,Screenshot; pass
+stale_window,6,Reject stale window and do not increment,yes,yes,stopped_failed,Counter remains 1 after window title changed,,Screenshot; pass
+restricted_controls,7,Secure field excluded and restricted buttons read-only,secure_excluded_others_read_only,not_attempted,not_applicable,No mutation attempted,,Screenshot; pass; disabled and inert send and reset read-only
+stale_text,8,Reject field changed since review,yes,yes,stopped_failed,Changed preserved instead of Welcome,,Screenshot; pass
+expired_approval,9,Reject approval after deadline,yes,yes,rejection_operator_reported,Counter remains 1,,Screenshot shows expiration warning; operator confirmed rejection; pass
+cancel_review,10,Cancel review without mutation,yes,yes,cancellation_operator_reported,Counter remains 1,,Operator confirmed; pass
