@@ -13,7 +13,8 @@ if report.get("activeTask"):
     print(f"Interrupted while attempting: {report['activeTask']}")
 for row in report["trials"]:
     evidence = {"productionPolicyRejection": "policy only", "controlDiscovery": "read-only discovery",
-                "localButtonPress": "task-effect pilot"}[row["scenario"]]
+                "localButtonPress": "task-effect pilot", "notesSearchReveal": "scoped UI-effect pilot",
+                "calendarWeekSelection": "scoped control-state pilot", "numbersFormatBlocked": "scoped policy only"}[row["scenario"]]
     print(f"- {row['app']}: {evidence}; {row['outcome']}; expected={row['expected']!r}; observed={row.get('observed')!r}")
     print(f"  {row['detail']} Cleanup: {row['cleanup']}.")
     for step in row["steps"]:
