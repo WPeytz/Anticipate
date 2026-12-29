@@ -6,6 +6,7 @@ struct IntelligenceView: View {
     @ObservedObject var coordinator: IntelligenceCoordinator
     let accent: Color
     @State private var showApproval = false
+    @State private var confirmProspectiveReset = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -19,6 +20,7 @@ struct IntelligenceView: View {
                 Button { coordinator.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
             }
             predictionPanel
+            prospectivePanel
             suggestionPanel
             ComputerUsePanel(computer: coordinator.computer)
             hypothesesPanel
@@ -99,6 +101,73 @@ struct IntelligenceView: View {
             }
         }
         .intelligencePanel()
+    }
+
+    private var prospectivePanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Live prediction evaluation", systemImage: "chart.line.uptrend.xyaxis")
+                    .font(.title2.weight(.semibold))
+                Spacer()
+                Toggle("Record results", isOn: Binding(get: { coordinator.prospectiveEnabled },
+                                                      set: coordinator.setProspectiveEnabled))
+                    .toggleStyle(.switch)
+                    .disabled(coordinator.prospectiveError != nil)
+            }
+            Text("Freeze each model's prediction when observing an app, then score it on the next distinct app switch. Only aggregate counters are saved locally; no prediction history or app names are exported. Opt-in persists across launches.")
+                .font(.callout).foregroundStyle(.secondary)
+            if let error = coordinator.prospectiveError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.orange)
+            } else if coordinator.prospectiveEnabled {
+                Text(coordinator.predictionMonitoring ? "Recording · waits for a new eligible observation" : "Paused with app monitoring")
+                    .font(.caption).foregroundStyle(accent)
+            } else {
+                Text("Not recording. Existing results are retained.").font(.caption).foregroundStyle(.secondary)
+            }
+            let report = coordinator.prospectiveReport
+            Text("\(report.scored) scored · \(report.discarded) discarded · \(report.unresolved) pending · \(report.unseen) unseen")
+                .font(.headline).monospacedDigit()
+            if report.scored > 0 {
+                ForEach(report.metrics) { result in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(result.method.label).font(.headline)
+                            Text("Top-3 \(result.top3Accuracy.formatted(.percent.precision(.fractionLength(1)))) (\(result.top3)/\(result.trials)) · MRR \(result.mrr.formatted(.number.precision(.fractionLength(3)))) · Brier \(result.brier.formatted(.number.precision(.fractionLength(3))))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing) {
+                            Text(result.accuracy.formatted(.percent.precision(.fractionLength(1))))
+                                .font(.title3.weight(.semibold)).monospacedDigit()
+                            Text("Top-1 · \(result.top1)/\(result.trials)")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } else {
+                Text("No scored live switches yet. Use your Mac normally; at least 20 eligible historical transitions are needed to issue a prediction.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
+                Button("Copy live aggregate results") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(report.summary, forType: .string)
+                }
+                .disabled(report.scored == 0)
+                Spacer()
+                Button("Reset live results…") { confirmProspectiveReset = true }
+            }
+            Text("Discarded predictions are not scored. Monitoring gaps, pauses, repeated anchors and process restarts can invalidate them. Replay results are separate.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .intelligencePanel()
+        .confirmationDialog("Reset prospective benchmark?", isPresented: $confirmProspectiveReset, titleVisibility: .visible) {
+            Button("Stop recording and reset results", role: .destructive) { coordinator.resetProspective() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This clears the saved live aggregate, not your activity history.")
+        }
     }
 
     private var suggestionPanel: some View {

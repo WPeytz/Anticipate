@@ -56,7 +56,7 @@ enum NextAppPredictionEngine {
         return result
     }
 
-    enum Method: String, CaseIterable {
+    enum Method: String, CaseIterable, Codable {
         case frequency, markov, personalized
         var label: String {
             switch self {
@@ -161,7 +161,23 @@ enum NextAppPredictionEngine {
         return Forecast(from: current.name, trainingCount: history.transitions.count, candidates: candidates)
     }
 
-    struct Metrics: Identifiable {
+    struct MethodForecast {
+        let method: Method
+        let candidates: [Candidate]
+    }
+
+    /// Build all three distributions from exactly the same history snapshot.
+    static func forecasts(_ history: History, now: Date, calendar: Calendar = .current) -> [MethodForecast]? {
+        guard history.transitions.count >= minimumTraining, let current = history.current,
+              now >= current.date, now.timeIntervalSince(current.date) <= sessionGap else { return nil }
+        var model = Model(calendar: calendar)
+        for transition in history.transitions { model.learn(transition) }
+        return Method.allCases.map {
+            MethodForecast(method: $0, candidates: model.predict(from: current, previous: history.previous, method: $0))
+        }
+    }
+
+    struct Metrics: Identifiable, Codable, Equatable {
         let method: Method
         var trials = 0
         var top1 = 0
@@ -221,5 +237,110 @@ enum NextAppPredictionEngine {
             model.learn(transition)
         }
         return Report(training: split, test: transitions.count - split, unseen: unseen, metrics: metrics)
+    }
+}
+
+/// Prospective protocol v1. Only aggregate counters survive a process restart.
+/// Pending distributions are frozen in memory, never encoded or reconstructed from outcomes.
+struct ProspectiveNextAppEvaluation {
+    struct Report: Codable, Equatable {
+        var protocolVersion = 1
+        var issued = 0
+        var discarded = 0
+        var unseen = 0
+        var metrics = NextAppPredictionEngine.Method.allCases.map { NextAppPredictionEngine.Metrics(method: $0) }
+        var scored: Int { metrics.first?.trials ?? 0 }
+        var unresolved: Int { issued - scored - discarded }
+
+        var valid: Bool {
+            protocolVersion == 1 && issued >= 0 && issued < Int.max / 2 &&
+            discarded >= 0 && discarded <= issued && scored >= 0 && scored <= issued - discarded &&
+            unresolved <= 1 && unseen >= 0 && unseen <= scored &&
+            metrics.map(\.method) == NextAppPredictionEngine.Method.allCases &&
+            metrics.allSatisfy {
+                $0.trials == scored && $0.top1 >= 0 && $0.top1 <= $0.top3 &&
+                $0.top3 <= scored && $0.abstentions >= 0 && $0.abstentions <= scored &&
+                $0.reciprocalRankSum.isFinite && $0.reciprocalRankSum >= 0 &&
+                $0.brierSum.isFinite && $0.brierSum >= -1e-8
+            }
+        }
+
+        var summary: String {
+            let header = "Next-app prediction | prospective protocol v1\nIssued: \(issued); scored: \(scored); discarded: \(discarded); pending: \(unresolved); unseen destinations: \(unseen)"
+            let rows = metrics.map { m in
+                "\(m.method.label): top-1 \(m.top1)/\(m.trials) (\(String(format: "%.1f%%", m.accuracy * 100))), top-3 \(m.top3)/\(m.trials) (\(String(format: "%.1f%%", m.top3Accuracy * 100))), MRR \(String(format: "%.3f", m.mrr)), Brier \(String(format: "%.3f", m.brier)), abstentions \(m.abstentions)"
+            }
+            return ([header] + rows).joined(separator: "\n")
+        }
+    }
+
+    private struct Pending {
+        let anchor: NextAppPredictionEngine.Visit
+        let issuedAt: Date
+        let forecasts: [NextAppPredictionEngine.MethodForecast]
+    }
+
+    private(set) var report: Report
+    private var pending: Pending?
+    private var lastTimestamp: Date?
+
+    init(report: Report = Report()) {
+        self.report = report
+        // A prior process cannot supply its frozen prediction. Never score it retroactively.
+        if self.report.valid { self.report.discarded += self.report.unresolved }
+    }
+
+    mutating func interrupt() {
+        discardPending()
+        lastTimestamp = nil
+    }
+
+    private mutating func discardPending() {
+        if pending != nil { report.discarded += 1 }
+        pending = nil
+    }
+
+    /// Called once per observed event, synchronously, before any UI refresh.
+    /// The new history includes this observation only; scoring uses solely a previously frozen forecast.
+    mutating func observe(_ event: ContextEvent, history: NextAppPredictionEngine.History,
+                          excluding: Set<String> = NextAppPredictionEngine.excluded,
+                          calendar: Calendar = .current, clock: () -> Date = { Date() }) {
+        let backwards = lastTimestamp.map { event.timestamp < $0 } ?? false
+        lastTimestamp = event.timestamp
+        if backwards || event.trigger != .activation { discardPending() }
+        guard let key = event.bundleIdentifier, !key.isEmpty else {
+            discardPending()
+            return
+        }
+        if let prediction = pending,
+           event.timestamp.timeIntervalSince(prediction.anchor.date) > NextAppPredictionEngine.sessionGap {
+            discardPending()
+        }
+        // Opening Anticipate for inspection must not become an outcome or replace a forecast.
+        guard !excluding.contains(key) else { return }
+
+        if let prediction = pending {
+            if key != prediction.anchor.key && event.timestamp > prediction.issuedAt {
+                if prediction.forecasts.first(where: { $0.method == .frequency })?
+                    .candidates.contains(where: { $0.key == key }) != true { report.unseen += 1 }
+                for index in report.metrics.indices {
+                    let method = report.metrics[index].method
+                    let candidates = prediction.forecasts.first { $0.method == method }?.candidates ?? []
+                    report.metrics[index].score(candidates, actual: key)
+                }
+                pending = nil
+            } else {
+                // A repeat refreshes the anchor; a queued/late notification is not a prospective outcome.
+                discardPending()
+            }
+        }
+
+        guard let anchor = history.current, anchor.key == key, anchor.date == event.timestamp,
+              let forecasts = NextAppPredictionEngine.forecasts(history, now: clock(), calendar: calendar) else { return }
+        let issuedAt = clock() // after model computation, not the event's earlier capture time
+        guard issuedAt >= event.timestamp,
+              issuedAt.timeIntervalSince(event.timestamp) <= NextAppPredictionEngine.sessionGap else { return }
+        pending = Pending(anchor: anchor, issuedAt: issuedAt, forecasts: forecasts)
+        report.issued += 1
     }
 }
