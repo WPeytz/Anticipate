@@ -93,6 +93,26 @@ final class AccessibilityPlanTests: XCTestCase {
         }
     }
 
+    func testMissingEnabledAttributeOnlyAllowsWritableIdentifierBackedTextEditArea() {
+        let label = "TextEdit text area (identifier: TextView)"
+        func eligible(_ explicit: Bool?, unavailable: Bool = true, app: String = "com.apple.TextEdit",
+                      role: String = "AXTextArea", subrole: String = "", identifier: String = "TextView",
+                      displayed: String = "TextEdit text area (identifier: TextView)", writable: Bool = true) -> Bool {
+            AXControlSafety.eligibleEnabledState(explicit: explicit, enabledAttributeUnavailable: unavailable,
+                bundleID: app, role: role, subrole: subrole, identifier: identifier, label: displayed, valueSettable: writable)
+        }
+        XCTAssertTrue(eligible(nil))
+        XCTAssertFalse(eligible(false))
+        XCTAssertFalse(eligible(nil, unavailable: false))
+        XCTAssertFalse(eligible(nil, app: "com.example.Editor"))
+        XCTAssertFalse(eligible(nil, role: "AXButton"))
+        XCTAssertFalse(eligible(nil, subrole: "AXSecureTextField"))
+        XCTAssertFalse(eligible(nil, identifier: "Password"))
+        XCTAssertFalse(eligible(nil, displayed: "Different label"))
+        XCTAssertFalse(eligible(nil, writable: false))
+        XCTAssertTrue(eligible(true, unavailable: false, displayed: label))
+    }
+
     func testRestrictedApplicationFilter() {
         XCTAssertFalse(AXControlSafety.appAllowed(bundleID: "com.apple.systempreferences"))
         XCTAssertFalse(AXControlSafety.appAllowed(bundleID: "com.apple.Terminal"))
