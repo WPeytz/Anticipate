@@ -2,8 +2,6 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
-import ScreenCaptureKit
-import Vision
 
 private struct Trial: Encodable {
     let app: String
@@ -32,6 +30,7 @@ private struct Report: Encodable {
     var completed = false
     var trials: [Trial] = []
     var stopReason: String?
+    var activeTask: String?
 }
 private struct Failure: LocalizedError {
     let message: String
@@ -62,11 +61,6 @@ private struct AXRealAppsBenchmark {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             return
         }
-        if args.count == 2, args[1] == "--request-screen" {
-            _ = CGRequestScreenCaptureAccess()
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-            return
-        }
         guard args.count == 6, args[1] == "--approve-real-app-tasks",
               let count = Int(args[3]), (1...20).contains(count),
               ["all", "Calculator", "TextEdit"].contains(args[4]) else { return }
@@ -86,9 +80,6 @@ private struct AXRealAppsBenchmark {
         guard AccessibilityWorker.trusted() else {
             report.stopReason = "Explicit Accessibility permission required."; save(); return
         }
-        if cases.contains(where: { $0.app == "Calculator" }), !CGPreflightScreenCaptureAccess() {
-            report.stopReason = "Calculator OCR requires explicit Screen Recording permission for this separate runner."; save(); return
-        }
         // Never attach to a user's pre-existing Calculator or TextEdit process.
         for id in Set(cases.map(\.id)) where !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty {
             report.stopReason = "Quit the selected apps yourself before starting; no app was inspected."; save(); return
@@ -98,7 +89,10 @@ private struct AXRealAppsBenchmark {
                 guard AccessibilityWorker.trusted() else {
                     report.stopReason = "Accessibility permission lost."; save(); return
                 }
+                report.activeTask = "\(item.app)/\(item.rawValue) #\(repetition)"
+                save()
                 let row = await run(item, repetition: repetition, directory: dir)
+                report.activeTask = nil
                 report.trials.append(row); save()
                 if row.cleanup == "manual_required" || row.outcome == "timeout" || row.outcome == "uncertain" {
                     report.stopReason = "Stopped after uncertain action, timeout or unresolved cleanup. Inspect only the disposable target, then start a new run."
@@ -186,42 +180,88 @@ private struct AXRealAppsBenchmark {
                     milliseconds: latency, detail: c.receipt?.detail ?? c.message ?? "")
     }
 
-    // Calculator oracle: one window owned by the exact process, cropped to its
-    // top display region before local OCR. No screenshot is persisted.
-    @available(macOS 14.0, *)
+    // Calculator oracle: independently read a separate result/display element,
+    // never the pressed AXButton. This is a second AX observation channel, NOT
+    // visual OCR or proof of internal model state. Avoid screen capture entirely.
     static func calculatorDisplay(_ app: NSRunningApplication, target: AXApplicationTarget) async throws -> String {
         _ = try singleTitle(app, target: target)
-        guard CGPreflightScreenCaptureAccess() else { throw Failure(message: "Screen Recording permission lost.") }
-        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-        let windows = content.windows.filter { $0.owningApplication?.processID == target.pid && $0.windowLayer == 0 }
-        guard windows.count == 1, let window = windows.first, window.frame.width > 100, window.frame.width < 1000,
-              window.frame.height > 100, window.frame.height < 1200 else {
-            throw Failure(message: "Single basic Calculator window not available for OCR.")
+        let root = AXUIElementCreateApplication(target.pid)
+        _ = AXUIElementSetMessagingTimeout(root, 0.2)
+        func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+            var value: CFTypeRef?
+            return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
         }
-        let filter = SCContentFilter(desktopIndependentWindow: window)
-        let config = SCStreamConfiguration()
-        config.width = Int(window.frame.width * 2)
-        config.height = Int(window.frame.height * 2)
-        config.showsCursor = false
+        func str(_ element: AXUIElement, _ name: String) -> String {
+            attribute(element, name) as? String ?? ""
+        }
+        func frame(_ element: AXUIElement) -> CGRect? {
+            guard let p = attribute(element, "AXPosition"), CFGetTypeID(p) == AXValueGetTypeID(),
+                  let s = attribute(element, "AXSize"), CFGetTypeID(s) == AXValueGetTypeID(),
+                  AXValueGetType(p as! AXValue) == .cgPoint,
+                  AXValueGetType(s as! AXValue) == .cgSize else { return nil }
+            var point = CGPoint.zero
+            var size = CGSize.zero
+            guard AXValueGetValue(p as! AXValue, .cgPoint, &point),
+                  AXValueGetValue(s as! AXValue, .cgSize, &size),
+                  point.x.isFinite, point.y.isFinite, size.width.isFinite, size.height.isFinite,
+                  size.width > 0, size.height > 0 else { return nil }
+            return CGRect(origin: point, size: size)
+        }
+        guard let focused = attribute(root, "AXFocusedWindow"), CFGetTypeID(focused) == AXUIElementGetTypeID(),
+              let bounds = frame(focused as! AXUIElement), bounds.width > 100, bounds.height > 100 else {
+            throw Failure(message: "Calculator display window geometry unavailable.")
+        }
+        let win = focused as! AXUIElement
+        var stack: [(AXUIElement, Int)] = [(win, 0)]
+        var advanced = 0
+        var truncated = false
+        var candidates: [String] = []
+        let deadline = ProcessInfo.processInfo.systemUptime + 4
+        while let (element, depth) = stack.popLast() {
+            if advanced >= 150 || ProcessInfo.processInfo.systemUptime >= deadline { truncated = true; break }
+            advanced += 1
+            var pid: pid_t = 0
+            guard AXUIElementGetPid(element, &pid) == .success, pid == target.pid,
+                  (attribute(element, "AXHidden") as? NSNumber)?.boolValue != true else { continue }
+            let role = str(element, "AXRole")
+            let subrole = str(element, "AXSubrole")
+            guard !AXControlSafety.isSensitive(role), !AXControlSafety.isSensitive(subrole) else { continue }
+            // Do not mistake a digit printed on a keypad button or its descendant
+            // for the display. Stay out of menus, toolbars and history tables.
+            if ["AXButton", "AXCheckBox", "AXRadioButton", "AXMenu", "AXMenuBar",
+                "AXToolbar", "AXTable", "AXOutline", "AXList"].contains(role) { continue }
+            if ["AXStaticText", "AXTextField", "AXTextArea"].contains(role),
+               let rect = frame(element), bounds.intersects(rect),
+               rect.midY <= bounds.minY + bounds.height * 0.48 {
+                let label = str(element, "AXDescription")
+                if !AXControlSafety.isSensitive(label) {
+                    let raw = attribute(element, "AXValue")
+                    let fields = [raw as? String ?? (raw as? NSNumber)?.stringValue ?? "",
+                                  str(element, "AXTitle"), label]
+                    let numeric = Set(fields.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { value in
+                        !value.isEmpty && value.count <= 8 && value.unicodeScalars.allSatisfy { (48...57).contains(Int($0.value)) }
+                    })
+                    if numeric.count == 1, let value = numeric.first { candidates.append(value) }
+                    if numeric.count > 1 { truncated = true }
+                }
+                continue
+            }
+            if depth >= 9 { truncated = true; continue }
+            var count: CFIndex = 0
+            if AXUIElementGetAttributeValueCount(element, "AXChildren" as CFString, &count) == .success, count > 0 {
+                if count > 32 { truncated = true }
+                var children: CFArray?
+                guard AXUIElementCopyAttributeValues(element, "AXChildren" as CFString, 0, min(count, 32), &children) == .success,
+                      let items = children as? [AXUIElement] else { truncated = true; continue }
+                stack.append(contentsOf: items.reversed().map { ($0, depth + 1) })
+            }
+        }
         _ = try singleTitle(app, target: target)
-        let captured = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-        _ = try singleTitle(app, target: target)
-        guard let display = captured.cropping(to: CGRect(x: 0, y: 0, width: captured.width, height: Int(Double(captured.height) * 0.31))) else {
-            throw Failure(message: "Calculator display crop unavailable.")
+        guard let current = attribute(root, "AXFocusedWindow"), CFGetTypeID(current) == AXUIElementGetTypeID(),
+              CFEqual(current, win), frame(win) == bounds else { throw Failure(message: "Calculator window changed during display verification.") }
+        guard !truncated, candidates.count == 1, let value = candidates.first else {
+            throw Failure(message: "Separate Calculator display element unavailable or ambiguous (\(candidates.count) numeric candidates; traversal limited: \(truncated)). No result assumed.")
         }
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = false
-        try VNImageRequestHandler(cgImage: display).perform([request])
-        let candidates = (request.results ?? []).compactMap { observation -> String? in
-            guard observation.boundingBox.midX > 0.50,
-                  let candidate = observation.topCandidates(1).first, candidate.confidence >= 0.5 else { return nil }
-            let value = candidate.string.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !value.isEmpty, value.count <= 8,
-                  value.unicodeScalars.allSatisfy({ (48...57).contains(Int($0.value)) }) else { return nil }
-            return value
-        }
-        guard candidates.count == 1, let value = candidates.first else { throw Failure(message: "Calculator display OCR ambiguous/unavailable; no result assumed.") }
         return value
     }
 
@@ -322,9 +362,8 @@ private struct AXRealAppsBenchmark {
                     row.matched = (step.receipt == "verified" || step.receipt == "acceptedUnverified") && row.observed == item.expected
                 }
             } else {
-                guard #available(macOS 14.0, *) else { throw Failure(message: "Calculator OCR requires macOS 14 or later.") }
                 // Do not assume restored state is zero. Only operate on a newly
-                // launched, single-window basic calculator whose display is readable.
+                // launched, single-window basic calculator whose separate AX display is readable.
                 let initial = try await calculatorDisplay(app, target: target)
                 if initial != "0" {
                     // Explicitly authorized setup action on this newly launched scratch calculator.
