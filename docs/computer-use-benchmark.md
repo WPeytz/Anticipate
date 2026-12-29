@@ -358,7 +358,17 @@ bash benchmarks/run-ax-extended.sh CalendarWeek
 - **NumbersToolbar:** open one blank workbook. Find the exact enabled Format radio in the complete toolbar scope and confirm the production label policy still denies it. No press, no formatting. This is a new expected policy outcome, not a workaround or positive Numbers task.
 - **CalendarWeek:** select Day view manually in the local calendar account first. The runner checks Day selected and Week unselected using the two exact named radio controls' binary AXValue, presses Week once through the production coordinator, and re-inspects the same window to check Day unselected and Week selected. This is a same-API control-state oracle, not calendar-model or visual verification.
 
-All three remain local pilot scenarios until measured. Do not retry an uncertain mutation or pool these outcomes with the historical discovery failures, Safari task or 100-trial baseline.
+**Measured scoped follow-up — 29 December 2026:** three completed one-trial pilots at [revision `43b92a5`](https://github.com/WPeytz/Anticipate/commit/43b92a58364d846d72cbad0d5fed136ce1e63a62), macOS 26.6.2 (build 25G83), in the isolated account. These are aggregate transcriptions of operator-provided terminal summaries; raw JSON was not supplied for publication.
+
+| Task | Expected / observed | Outcome | Receipt | Approval-to-receipt |
+| --- | --- | --- | --- | ---: |
+| CalendarWeek | Week selected / Week selected | 1/1 control-state matched | verified | 420.8 ms |
+| NotesSearch | Search field revealed / not uniquely observed | 0/1 UI-effect matched | acceptedUnverified | 313.8 ms |
+| NumbersToolbar | Format blocked / Format blocked | 1/1 policy matched | No press | — |
+
+Calendar's scoped toolbar solved the earlier whole-window truncation on this trial; Day and Week binary radio states matched the expected postcondition in a fresh observation, using the same AX API, not an independent calendar model. No event was edited. Notes successfully issued an accepted Search-button press but could not uniquely observe the expected text control afterwards. The actual visible effect is not established by the receipt, so this is not scored as a successful UI-effect task. No note or search text was written. Numbers found the exact enabled Format radio in a complete scoped toolbar and confirmed it remained blocked; no format action or cell editing was attempted.
+
+These are separate evidence types and not a combined success rate. Do not retry an uncertain mutation or pool these outcomes with the historical discovery failures, Safari task or 100-trial baseline. Repeated Calendar and Safari trials and an independently defined Notes postcondition remain future work.
 
 ### Setup
 
