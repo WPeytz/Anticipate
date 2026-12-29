@@ -56,7 +56,7 @@ The **Policy Lab** compares four intervention policies using the same 20 synthet
 
 Utility is defined as helpful shown − unwanted shown − 0.5 × helpful missed. The weights and synthetic labels are illustrative, not empirically validated. Live feedback is tracked separately.
 
-The source includes **64 XCTest methods** covering storage, context, memory, intent, policy, approvals and audit behavior. The [macOS CI workflow](https://github.com/WPeytz/Anticipate/actions/workflows/macos.yml) builds the sandboxed app and runs these tests on macOS 15 / Xcode 16.4 and macOS 26 / Xcode 26.6. It also builds the separate Accessibility research target. The workflow status above reports automated results; actual cross-app Accessibility behavior and model availability still require manual verification on a Mac.
+The source includes **64 XCTest methods** covering storage, context, memory, intent, policy, approvals and audit behavior. The [macOS CI workflow](https://github.com/WPeytz/Anticipate/actions/workflows/macos.yml) builds the sandboxed app and runs these tests on macOS 15 / Xcode 16.4 and macOS 26 / Xcode 26.6. It also builds the separate Accessibility research target. The workflow status above reports automated results; actual cross-app Accessibility behavior and model availability require separate verification on a Mac.
 
 ### Computer-use reliability
 
@@ -69,7 +69,13 @@ The [reproducible benchmark](docs/computer-use-benchmark.md) evaluates the produ
 | Filesystem preflight (real temporary files) | 60/60 |
 | Native OS handoffs (TextEdit and Finder) | 60/60 |
 
-These are repeated fixed cases, not a population-wide reliability estimate. Native handoffs confirm the intended running app, not the semantic end result. Live cross-app Accessibility execution requires an explicitly permissioned interactive Mac and remains unmeasured. The benchmark includes an inert native fixture and a manual protocol for that next phase.
+These are repeated fixed cases, not a population-wide reliability estimate. Native handoffs confirm the intended running app, not the semantic end result.
+
+**Live Accessibility pilot (29 December 2026):** 10/10 expected scenario outcomes in a manually operated session on one Mac using an inert AppKit fixture. Four approved actions produced the intended visible effect (three readback-verified, one accepted but visually confirmed only). Four invalid attempts were blocked or rejected, restricted controls were correctly classified, and cancellation preserved target state.
+
+[Read the live pilot results, methodology and limitations](docs/computer-use-benchmark.md#live-accessibility-pilot--29-december-2026) · [Per-scenario data](benchmarks/results/ax-pilot-2026-12-29.csv)
+
+The pilot is separate from the automated results; it is not an estimate of reliability across applications. No live AX latency was measured.
 
 ## Getting started
 
@@ -99,8 +105,8 @@ Accessibility is a powerful operating-system permission; the prototype's conserv
 
 ## Next steps
 
-- Review the automated build and test results; manually validate live Accessibility and Foundation Models behavior on a compatible Mac.
-- Run the controlled live Accessibility experiment to measure discovery, stale-target rejection, exact readback and independently observed task effects.
+- Expand the live Accessibility pilot into independently repeated trials, record latency, and test harmless tasks across additional apps.
+- Improve expired-approval UX while retaining execution-layer rejection; validate Foundation Models behavior on a compatible Mac.
 - Evaluate intervention precision and interruption cost with consented user-study data.
 
 [Detailed implementation, setup, and validation guide](docs/technical-guide.md) · [William Peytz — portfolio and writing](https://www.williampeytz.com/)
