@@ -28,6 +28,7 @@ private struct DiagnosticNode: Encodable {
     let valueSettable: Bool
     let press: Bool
     let valueKind: String?
+    let valueShape: String?
     let relativeCenterY: Double?
     let children: Int
 }
@@ -196,6 +197,23 @@ private struct AXRealAppsBenchmark {
                     milliseconds: latency, detail: c.receipt?.detail ?? c.message ?? "")
     }
 
+    // Only canonicalize an unambiguous integer display. Accept a trailing
+    // decimal separator or explicitly zero fractional part; never strip an
+    // expression, sign, arbitrary letters, or nonzero fractional digits.
+    static func calculatorInteger(_ raw: String) -> String? {
+        let formatting = Set<UInt32>([0x200B, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E,
+                                      0x2066, 0x2067, 0x2068, 0x2069, 0xFEFF])
+        let trimmed = raw.unicodeScalars.filter { !formatting.contains($0.value) }.map(String.init).joined()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count <= 32 else { return nil }
+        let parts = trimmed.components(separatedBy: CharacterSet(charactersIn: ".,٫"))
+        guard (1...2).contains(parts.count), let whole = parts.first, !whole.isEmpty,
+              whole.count <= 8, whole.unicodeScalars.allSatisfy({ (48...57).contains(Int($0.value)) }),
+              parts.count == 1 || parts[1].unicodeScalars.allSatisfy({ $0.value == 48 }),
+              let number = Int(whole) else { return nil }
+        return String(number)
+    }
+
     // Calculator oracle: independently read a separate result/display element,
     // never the pressed AXButton. This is a second AX observation channel, NOT
     // visual OCR or proof of internal model state. Avoid screen capture entirely.
@@ -252,11 +270,9 @@ private struct AXRealAppsBenchmark {
                 let label = str(element, "AXDescription")
                 if !AXControlSafety.isSensitive(label) {
                     let raw = attribute(element, "AXValue")
-                    let fields = [raw as? String ?? (raw as? NSNumber)?.stringValue ?? "",
+                    let fields = [raw as? String ?? (raw as? NSAttributedString)?.string ?? (raw as? NSNumber)?.stringValue ?? "",
                                   str(element, "AXTitle"), label]
-                    let numeric = Set(fields.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { value in
-                        !value.isEmpty && value.count <= 8 && value.unicodeScalars.allSatisfy { (48...57).contains(Int($0.value)) }
-                    })
+                    let numeric = Set(fields.compactMap(calculatorInteger))
                     if numeric.count == 1, let value = numeric.first { candidates.append(value) }
                     if numeric.count > 1 { truncated = true }
                 }
@@ -333,6 +349,7 @@ private struct AXRealAppsBenchmark {
             var count: CFIndex = 0
             _ = AXUIElementGetAttributeValueCount(element, "AXChildren" as CFString, &count)
             var kind: String?
+            var shape: String?
             if document == nil, !["AXButton", "AXCheckBox", "AXRadioButton", "AXMenu", "AXMenuBar", "AXToolbar", "AXTable", "AXOutline", "AXList"].contains(role),
                !AXControlSafety.isSensitive(attr(element, "AXDescription") as? String ?? "") {
                 // Calculator scratch only. Store shape, not any actual value.
@@ -343,13 +360,21 @@ private struct AXRealAppsBenchmark {
                         let integer = !trimmed.isEmpty && trimmed.unicodeScalars.allSatisfy { (48...57).contains(Int($0.value)) }
                         let type = value is NSNumber ? "number" : (value is NSAttributedString ? "attributed" : "string")
                         kind = type + (integer ? ":integer" : ":other")
+                        // Structural pattern only: no digits or arbitrary letters retained.
+                        shape = text.unicodeScalars.prefix(32).map { scalar in
+                            if CharacterSet.decimalDigits.contains(scalar) { return "D" }
+                            if CharacterSet.letters.contains(scalar) { return "L" }
+                            if CharacterSet.whitespacesAndNewlines.contains(scalar) { return "S" }
+                            if ".,٫+-−:=×÷()".unicodeScalars.contains(scalar) { return String(scalar) }
+                            return "?"
+                        }.joined()
                     } else { kind = "other_type" }
                 }
             }
             let y = geometry(element).map { Double(($0.midY - bounds.minY) / bounds.height) }
             result.append(DiagnosticNode(path: path.map(String.init).joined(separator: "."), role: role, subrole: subrole,
                                          labelSources: labelSources, valueSettable: writable, press: press,
-                                         valueKind: kind, relativeCenterY: y, children: count))
+                                         valueKind: kind, valueShape: shape, relativeCenterY: y, children: count))
             if ["AXTextArea", "AXTextField", "AXStaticText", "AXButton", "AXCheckBox", "AXRadioButton",
                 "AXMenu", "AXMenuBar", "AXToolbar", "AXTable", "AXOutline", "AXList"].contains(role) { continue }
             if path.count >= 9 { limited = limited || count > 0; continue }
