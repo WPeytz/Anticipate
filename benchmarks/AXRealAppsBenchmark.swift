@@ -14,6 +14,22 @@ private struct Trial: Encodable {
     var steps: [Step] = []
     var detail = ""
     var cleanup = "not_needed"
+    var discoveryDiagnostic: [DiagnosticNode]?
+    var diagnosticLimited: Bool?
+    var diagnosticError: String?
+}
+// Structural metadata only; never records an AX text value or a user label.
+// Numeric Calculator display probes record value *type*, never the value.
+private struct DiagnosticNode: Encodable {
+    let path: String
+    let role: String
+    let subrole: String
+    let labelSources: [String]
+    let valueSettable: Bool
+    let press: Bool
+    let valueKind: String?
+    let relativeCenterY: Double?
+    let children: Int
 }
 private struct Step: Encodable {
     let action: String
@@ -156,7 +172,7 @@ private struct AXRealAppsBenchmark {
               try singleTitle(app, target: target) == title else { throw Failure(message: "Inspection unavailable or window changed.") }
         let choices = snapshot.controls.filter { selector($0) && $0.operations.contains(operation) }
         guard choices.count == 1, let control = choices.first else {
-            throw Failure(message: "Expected unique supported named control unavailable or ambiguous. No fallback.")
+            throw Failure(message: "Expected unique supported named control unavailable or ambiguous. No fallback. Production inspection: \(snapshot.controls.count) controls, \(choices.count) eligible matches, truncated: \(snapshot.truncated).")
         }
         c.prepare(control: control, operation: operation, replacement: replacement, allowReplaceExisting: consent)
         try await waitIdle(c)
@@ -263,6 +279,93 @@ private struct AXRealAppsBenchmark {
             throw Failure(message: "Separate Calculator display element unavailable or ambiguous (\(candidates.count) numeric candidates; traversal limited: \(truncated)). No result assumed.")
         }
         return value
+    }
+
+    // Failure-only discovery diagnostics, restricted to the exact freshly
+    // launched app and (for TextEdit) its verified disposable document.
+    static func diagnose(_ app: NSRunningApplication, target: AXApplicationTarget,
+                         document: URL?) throws -> ([DiagnosticNode], Bool) {
+        let title = try singleTitle(app, target: target)
+        if let document, !documentTitle(title, document: document) { throw Failure(message: "Diagnostic target is not the generated document.") }
+        let root = AXUIElementCreateApplication(target.pid)
+        _ = AXUIElementSetMessagingTimeout(root, 0.2)
+        func attr(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+            var value: CFTypeRef?
+            return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+        }
+        func nonempty(_ value: CFTypeRef?) -> Bool {
+            if let text = value as? String { return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            return value != nil
+        }
+        func geometry(_ element: AXUIElement) -> CGRect? {
+            guard let p = attr(element, "AXPosition"), CFGetTypeID(p) == AXValueGetTypeID(),
+                  let s = attr(element, "AXSize"), CFGetTypeID(s) == AXValueGetTypeID(),
+                  AXValueGetType(p as! AXValue) == .cgPoint,
+                  AXValueGetType(s as! AXValue) == .cgSize else { return nil }
+            var pt = CGPoint.zero
+            var sz = CGSize.zero
+            guard AXValueGetValue(p as! AXValue, .cgPoint, &pt), AXValueGetValue(s as! AXValue, .cgSize, &sz),
+                  pt.x.isFinite, pt.y.isFinite, sz.width.isFinite, sz.height.isFinite, sz.width > 0, sz.height > 0 else { return nil }
+            return CGRect(origin: pt, size: sz)
+        }
+        guard let focused = attr(root, "AXFocusedWindow"), CFGetTypeID(focused) == AXUIElementGetTypeID(),
+              let bounds = geometry(focused as! AXUIElement) else { throw Failure(message: "Diagnostic window unavailable.") }
+        let win = focused as! AXUIElement
+        var stack: [(AXUIElement, [Int])] = [(win, [])]
+        var result: [DiagnosticNode] = []
+        var limited = false
+        let deadline = ProcessInfo.processInfo.systemUptime + 5
+        while let (element, path) = stack.popLast() {
+            if result.count >= 100 || ProcessInfo.processInfo.systemUptime >= deadline { limited = true; break }
+            var pid: pid_t = 0
+            guard AXUIElementGetPid(element, &pid) == .success, pid == target.pid,
+                  (attr(element, "AXHidden") as? NSNumber)?.boolValue != true else { continue }
+            let role = attr(element, "AXRole") as? String ?? ""
+            let subrole = attr(element, "AXSubrole") as? String ?? ""
+            guard !AXControlSafety.isSensitive(role), !AXControlSafety.isSensitive(subrole) else { continue }
+            let labelSources = ["AXTitle", "AXDescription", "AXPlaceholderValue", "AXTitleUIElement", "AXIdentifier", "AXRoleDescription"].filter {
+                nonempty(attr(element, $0))
+            }
+            var settable = DarwinBoolean(false)
+            let writable = AXUIElementIsAttributeSettable(element, "AXValue" as CFString, &settable) == .success && settable.boolValue
+            var actions: CFArray?
+            let press = AXUIElementCopyActionNames(element, &actions) == .success && (actions as? [String])?.contains("AXPress") == true
+            var count: CFIndex = 0
+            _ = AXUIElementGetAttributeValueCount(element, "AXChildren" as CFString, &count)
+            var kind: String?
+            if document == nil, !["AXButton", "AXCheckBox", "AXRadioButton", "AXMenu", "AXMenuBar", "AXToolbar", "AXTable", "AXOutline", "AXList"].contains(role),
+               !AXControlSafety.isSensitive(attr(element, "AXDescription") as? String ?? "") {
+                // Calculator scratch only. Store shape, not any actual value.
+                if let value = attr(element, "AXValue") {
+                    let text = (value as? String) ?? (value as? NSAttributedString)?.string ?? (value as? NSNumber)?.stringValue
+                    if let text {
+                        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let integer = !trimmed.isEmpty && trimmed.unicodeScalars.allSatisfy { (48...57).contains(Int($0.value)) }
+                        let type = value is NSNumber ? "number" : (value is NSAttributedString ? "attributed" : "string")
+                        kind = type + (integer ? ":integer" : ":other")
+                    } else { kind = "other_type" }
+                }
+            }
+            let y = geometry(element).map { Double(($0.midY - bounds.minY) / bounds.height) }
+            result.append(DiagnosticNode(path: path.map(String.init).joined(separator: "."), role: role, subrole: subrole,
+                                         labelSources: labelSources, valueSettable: writable, press: press,
+                                         valueKind: kind, relativeCenterY: y, children: count))
+            if ["AXTextArea", "AXTextField", "AXStaticText", "AXButton", "AXCheckBox", "AXRadioButton",
+                "AXMenu", "AXMenuBar", "AXToolbar", "AXTable", "AXOutline", "AXList"].contains(role) { continue }
+            if path.count >= 9 { limited = limited || count > 0; continue }
+            if count > 32 { limited = true }
+            if count > 0 {
+                var children: CFArray?
+                guard AXUIElementCopyAttributeValues(element, "AXChildren" as CFString, 0, min(count, 32), &children) == .success,
+                      let items = children as? [AXUIElement] else { limited = true; continue }
+                stack.append(contentsOf: items.enumerated().reversed().map { ($0.element, path + [$0.offset]) })
+            }
+        }
+        _ = try singleTitle(app, target: target)
+        guard let current = attr(root, "AXFocusedWindow"), CFGetTypeID(current) == AXUIElementGetTypeID(), CFEqual(current, win) else {
+            throw Failure(message: "Diagnostic window changed.")
+        }
+        return (result, limited)
     }
 
     // Independent TextEdit document-model oracle. Use Apple events only for the
@@ -405,6 +508,12 @@ private struct AXRealAppsBenchmark {
             row.outcome = ["timeout", "uncertain"].contains(row.detail) ? row.detail : "setup_or_trial_error"
         }
         if let app = ownedApp, let target = ownedTarget {
+            if row.outcome == "setup_or_trial_error", row.steps.isEmpty, document == nil || mayDiscardDocument {
+                do {
+                    let (nodes, limited) = try diagnose(app, target: target, document: document)
+                    row.discoveryDiagnostic = nodes; row.diagnosticLimited = limited
+                } catch { row.diagnosticError = error.localizedDescription }
+            }
             // Do not close windows after uncertainty, on old processes, or if a
             // personal document appeared. Never force-quit any application.
             if row.outcome == "timeout" || row.outcome == "uncertain" || !stillOwned(app, target: target) {
