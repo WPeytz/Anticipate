@@ -83,7 +83,7 @@ The pilot is separate from the automated results; it is not an estimate of relia
 
 [200-trial results, latency and research finding](docs/computer-use-benchmark.md#automated-local-accessibility-baseline--29-december-2026) · [Aggregate CSV](benchmarks/results/ax-automated-2026-12-29.csv)
 
-**Real-app benchmark extension:** separately permissioned Calculator arithmetic and TextEdit disposable-document tasks, with window-local OCR and independent document-model checks. [Real-app setup and protocol](docs/computer-use-benchmark.md#real-macos-application-benchmark-calculator-and-textedit). Live results pending a permissioned local run.
+**Real-app benchmark extension:** separately permissioned Calculator arithmetic and TextEdit disposable-document tasks, with separate AX result-control checks (Calculator) and independent document-model checks (TextEdit). [Real-app setup and protocol](docs/computer-use-benchmark.md#real-macos-application-benchmark-calculator-and-textedit). Live results pending a permissioned local run.
 
 ## Getting started
 
