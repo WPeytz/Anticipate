@@ -707,11 +707,24 @@ private struct AXRealAppsBenchmark {
     }
 
     static func safariTrial(_ row: inout Trial, coordinator: AccessibilityCoordinator, id: String, dir: URL) async throws {
-        guard NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty,
-              let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.standardizedFileURL,
-              ["/Applications/Safari.app", "/System/Applications/Safari.app"].contains(appURL.path),
-              Bundle(url: appURL)?.bundleIdentifier == id else {
-            throw Failure(message: "Quit Safari first; only the installed system Safari can be launched.")
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty else {
+            throw Failure(message: "Quit Safari first; an existing instance will not be attached.")
+        }
+        // Recent macOS installations can resolve Safari through the Apple App
+        // Cryptex. Accept only the exact known system locations, never a prefix.
+        let systemSafariPaths: Set<String> = [
+            "/Applications/Safari.app",
+            "/System/Applications/Safari.app",
+            "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app"
+        ]
+        guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.standardizedFileURL else {
+            throw Failure(message: "Installed Safari URL could not be resolved.")
+        }
+        guard systemSafariPaths.contains(appURL.path) else {
+            throw Failure(message: "Safari is not at an approved system installation path.")
+        }
+        guard Bundle(url: appURL)?.bundleIdentifier == id else {
+            throw Failure(message: "Safari bundle identifier does not match; no launch.")
         }
         let title = "Anticipate Benchmark " + UUID().uuidString
         let changed = title + " Changed"
