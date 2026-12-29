@@ -74,6 +74,25 @@ final class AccessibilityPlanTests: XCTestCase {
         XCTAssertNotNil(validate(plan(replacement: "unexpected")))
     }
 
+    func testIdentifierBackedTextEditDiscoveryIsNarrowlyScoped() {
+        let label = AXControlSafety.textEditIdentifierLabel(bundleID: "com.apple.TextEdit", role: "AXTextArea",
+                                                            subrole: "", identifier: "TextView")
+        XCTAssertEqual(label, "TextEdit text area (identifier: TextView)")
+        XCTAssertTrue(AXControlSafety.permits(operation: .replaceText, role: "AXTextArea", subrole: "", label: label ?? ""))
+        for (app, role, subrole, identifier) in [
+            ("com.example.Editor", "AXTextArea", "", "TextView"),
+            ("com.apple.TextEdit", "AXTextField", "", "TextView"),
+            ("com.apple.TextEdit", "AXButton", "", "TextView"),
+            ("com.apple.TextEdit", "AXTextArea", "AXSecureTextField", "TextView"),
+            ("com.apple.TextEdit", "AXTextArea", "", "Password"),
+            ("com.apple.TextEdit", "AXTextArea", "", ""),
+            ("com.apple.TextEdit", "AXTextArea", "", "field\nname"),
+            ("com.apple.TextEdit", "AXTextArea", "", String(repeating: "a", count: 101))
+        ] {
+            XCTAssertNil(AXControlSafety.textEditIdentifierLabel(bundleID: app, role: role, subrole: subrole, identifier: identifier))
+        }
+    }
+
     func testRestrictedApplicationFilter() {
         XCTAssertFalse(AXControlSafety.appAllowed(bundleID: "com.apple.systempreferences"))
         XCTAssertFalse(AXControlSafety.appAllowed(bundleID: "com.apple.Terminal"))
