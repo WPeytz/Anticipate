@@ -87,7 +87,7 @@ The pilot is separate from the automated results; it is not an estimate of relia
 
 [100-trial real-app results, methodology and limitations](docs/computer-use-benchmark.md#real-app-local-baseline--29-december-2026) · [Aggregate CSV](benchmarks/results/ax-real-2026-12-29.csv)
 
-**Extended app pilot:** Finder policy rejection, Notes/Numbers/Calendar read-only control discovery, and an isolated Safari local-page button task. Local pilot: Finder policy rejection matched; Safari local-page button task matched (318.3 ms approval-to-receipt) after one fresh inspection; Notes, Numbers and Calendar were not discovery-ready. UI trials require a dedicated test account. The experimental scoped toolbar follow-up tests Notes Search reveal, Calendar Week selection and the retained Numbers Format block. [Protocol](docs/computer-use-benchmark.md#extended-macos-app-pilot-finder-notes-numbers-safari-calendar).
+**Extended app pilot:** Finder policy rejection, Notes/Numbers/Calendar read-only control discovery, and an isolated Safari local-page button task. Local pilot: Finder policy rejection matched; Safari local-page button task matched (318.3 ms approval-to-receipt) after one fresh inspection; Notes, Numbers and Calendar were not discovery-ready. UI trials require a dedicated test account. Scoped toolbar follow-up: Calendar Day→Week selection **1/1** (420.8 ms, same-API radio-state verification); Notes Search press accepted but expected revealed field not observed (0/1); Numbers Format policy rejection 1/1, no cell edit. [Protocol](docs/computer-use-benchmark.md#extended-macos-app-pilot-finder-notes-numbers-safari-calendar).
 
 ## Getting started
 
