@@ -38,6 +38,20 @@ final class IntelligenceCoordinator: ObservableObject {
     @Published private(set) var nextAppForecast: NextAppPredictionEngine.Forecast?
     @Published private(set) var predictionReport: NextAppPredictionEngine.Report?
     @Published private(set) var predictionTransitionCount = 0
+    var prospectiveEnabled: Bool { activity.prospectiveEnabled }
+    var prospectiveReport: ProspectiveNextAppEvaluation.Report { activity.prospectiveReport }
+    var prospectiveError: String? { activity.prospectiveError }
+    var predictionMonitoring: Bool { activity.isMonitoring }
+
+    func setProspectiveEnabled(_ enabled: Bool) {
+        activity.setProspectiveEnabled(enabled)
+        objectWillChange.send()
+    }
+
+    func resetProspective() {
+        activity.resetProspective()
+        objectWillChange.send()
+    }
 
     private var predictionEvents: [ContextEvent] = []
     private var predictionHistory = NextAppPredictionEngine.History()
@@ -82,6 +96,9 @@ final class IntelligenceCoordinator: ObservableObject {
             activity.$events.map { _ in () }.eraseToAnyPublisher(),
             activity.$currentApplication.map { _ in () }.eraseToAnyPublisher(),
             activity.$isMonitoring.map { _ in () }.eraseToAnyPublisher(),
+            activity.$prospectiveReport.map { _ in () }.eraseToAnyPublisher(),
+            activity.$prospectiveEnabled.map { _ in () }.eraseToAnyPublisher(),
+            activity.$prospectiveError.map { _ in () }.eraseToAnyPublisher(),
             calendar.$context.map { _ in () }.eraseToAnyPublisher(),
             notebook.$notes.map { _ in () }.eraseToAnyPublisher()
         ]
