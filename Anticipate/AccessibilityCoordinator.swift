@@ -101,7 +101,11 @@ final class AccessibilityCoordinator: ObservableObject {
         message = "Manual inspection selected. Inspect the window again."
     }
 
-    func inspect() {
+    func inspect() { inspect(toolbarOnly: false) }
+
+    func inspectToolbar() { inspect(toolbarOnly: true) }
+
+    private func inspect(toolbarOnly: Bool) {
         guard !isBusy, researchBuild, let target = selectedTarget else { return }
         refreshPermission()
         guard permission else { message = "Accessibility permission is required."; return }
@@ -113,7 +117,7 @@ final class AccessibilityCoordinator: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             defer { self.isBusy = false }
-            do { self.snapshot = try await self.worker.inspect(target) }
+            do { self.snapshot = try await self.worker.inspect(target, toolbarOnly: toolbarOnly) }
             catch { self.message = error.localizedDescription }
         }
     }
