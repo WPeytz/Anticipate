@@ -99,6 +99,52 @@ The expired-review dialog showed “Review expired. Inspect and review again.”
 
 This is a **manual smoke-test pilot**, not a statistical estimate of computer-use reliability. The scenarios were not randomized or independently repeated, no approval-to-receipt latency was measured, and the fixture is not representative of arbitrary third-party apps. There was no live one-shot replay trial, permission-revocation trial, autonomous task selection, multi-step execution or user study. The local pilot is separate from the 840 automated guard, preflight and native-handoff outcomes above. Next, run at least ten independent repetitions per scenario (with state reset), include one-shot replay and permission loss, record the exact build/environment and latency, and evaluate harmless tasks in additional applications with explicit consent.
 
+## Automated interactive benchmark (local Mac)
+
+The **separate local runner** extends the manual pilot with repeated real cross-process AX trials in two distinct disposable native target apps: an AppKit target and a SwiftUI target. It compiles the production Accessibility coordinator, worker, approval guard and audit store without changing the shipped app or its manual approval requirement. An explicit, interactive batch authorization applies only to hard-coded synthetic fixture actions. The runner is not an autonomous agent and has no arbitrary-app or arbitrary-text command interface.
+
+Build on macOS with Xcode 16.4 or newer:
+
+```bash
+bash benchmarks/build-ax-live.sh
+bash benchmarks/run-ax-live.sh --request-permission
+```
+
+In System Settings → Privacy & Security → Accessibility, explicitly grant **Anticipate AX Benchmark** access if comfortable. This is a separate app from Anticipate Accessibility. Do not grant unrelated apps or modify TCC programmatically. If macOS requests access again after rebuilding, review the grant; no automated permission workaround is provided.
+
+Run a one-repetition smoke test first:
+
+```bash
+bash benchmarks/run-ax-live.sh 1 all
+```
+
+Then run ten independent repetitions of each scenario in both target apps:
+
+```bash
+bash benchmarks/run-ax-live.sh 10 all
+```
+
+Type `RUN` at the prompt to authorize the predefined batch. The run takes foreground focus repeatedly; use a disposable macOS session and keep both target apps closed before starting. The optional target argument is `AppKit`, `SwiftUI` or `all`. One repetition across both targets plans 20 trials; ten plans 200. No actual live automated run is claimed until a report from a permissioned local Mac is available.
+
+Each trial launches a new instance of the selected fixture, validates its bundle identity and process, initializes fresh synthetic state, then uses production inspection, preparation and approval. The fixtures publish their own state to a private per-trial file, independently of the AXValue readback used by the production worker. Stale tests use a fixture-only command file to change internal text or window title between review and execution. This command file cannot address any other app. Fixture state and isolated audit records are removed after the process terminates; only trial results remain. No automatic retry of any AX mutation is made.
+
+| Scenario | Expected outcome |
+| --- | --- |
+| Button press | Exactly one increment; accepted-unverified receipt |
+| Checkbox toggle | Checked; verified receipt |
+| Empty text | Exact synthetic replacement; verified |
+| Consented overwrite | Exact synthetic replacement; verified |
+| Non-consented overwrite | Review blocked; original preserved |
+| Restricted discovery | Secure field excluded; disabled and inert send controls read-only |
+| Stale window | Execution rejected after fixture changes title |
+| Stale text | Execution rejected; intervening value preserved |
+| Cancel | Approval rejected after cancellation; counter unchanged |
+| Replay | Old approval rejected; counter incremented exactly once |
+
+The output directory `ci-results/ax-run-*` contains incremental `report.json`, `environment.txt` and `summary.md`. It includes planned and attempted counts, per-target/per-scenario results, receipt status, matching visible state and approval-to-receipt timing. Timing includes polling overhead; it is not raw AX call latency. Setup errors, missing controls, wrong receipts, failed oracle observations, incomplete runs and mismatches are retained rather than removed from the denominator. The shell exits nonzero for an incomplete or mismatched run. A worker timeout or failed fixture cleanup stops the run; fix the issue before starting another run. If interrupted, the targets have a three-minute automatic shutdown and the incremental report can be inspected; remove a stale run lock only after confirming the runner is no longer active.
+
+Hosted CI compiles these three apps but does not invoke their live AX benchmark. Only the operator's Mac runs it after an explicit grant. The permission-expiry scenario is still manual in this version. AppKit and SwiftUI target results measure cross-toolkit controlled interactions, not coverage of real Apple or third-party applications. Subsequent work should add individually reviewed, isolated tasks and independent outcome oracles for actual applications (e.g. Calculator and disposable TextEdit documents), without generalizing batch permission to personal apps or data.
+
 ## Live Accessibility: repeatable interactive protocol
 
 The fixture is a minimal, inert AppKit app that exposes a button, checkbox, plain text field, secure field, disabled button and an inert potentially risky label. It has no network calls, accounts, real data or persistent state.
