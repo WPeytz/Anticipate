@@ -10,6 +10,8 @@ It explores a central question in human–AI interaction: **when should an intel
 
 **Version 0.8.0** · Swift / SwiftUI · macOS · Research prototype
 
+[![macOS CI](https://github.com/WPeytz/Anticipate/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/WPeytz/Anticipate/actions/workflows/macos.yml)
+
 ## What it does
 
 - **Context awareness:** observes application transitions and, with permission, upcoming calendar events.
@@ -54,7 +56,7 @@ The **Policy Lab** compares four intervention policies using the same 20 synthet
 
 Utility is defined as helpful shown − unwanted shown − 0.5 × helpful missed. The weights and synthetic labels are illustrative, not empirically validated. Live feedback is tracked separately.
 
-The source includes **64 XCTest methods** covering storage, context, memory, intent, policy, approvals and audit behavior. Native build, test and Accessibility behavior still require verification on a Mac; no native test pass is claimed.
+The source includes **64 XCTest methods** covering storage, context, memory, intent, policy, approvals and audit behavior. The [macOS CI workflow](https://github.com/WPeytz/Anticipate/actions/workflows/macos.yml) builds the sandboxed app and runs these tests on macOS 15 / Xcode 16.4 and macOS 26 / Xcode 26.6. It also builds the separate Accessibility research target. The workflow status above reports automated results; actual cross-app Accessibility behavior and model availability still require manual verification on a Mac.
 
 ## Getting started
 
@@ -84,7 +86,7 @@ Accessibility is a powerful operating-system permission; the prototype's conserv
 
 ## Next steps
 
-- Verify both native targets and the XCTest suite on macOS.
+- Review the automated build and test results; manually validate live Accessibility and Foundation Models behavior on a compatible Mac.
 - Benchmark Accessibility coverage, stale-target rejection and readback reliability on harmless tasks.
 - Evaluate intervention precision and interruption cost with consented user-study data.
 

@@ -1,0 +1,83 @@
+name: macOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS 15 / Xcode 16.4
+            runner: macos-15
+            xcode: '16.4'
+            artifact: macos-15
+          - label: macOS 26 / Xcode 26.6
+            runner: macos-26
+            xcode: '26.6'
+            artifact: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Show build environment
+        id: environment
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcodebuild -list -project Anticipate.xcodeproj
+          mkdir -p ci-results
+
+      - name: Run unit tests (sandboxed app scheme)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Anticipate.xcodeproj \
+            -scheme Anticipate \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -derivedDataPath .build \
+            -resultBundlePath ci-results/AnticipateTests.xcresult \
+            -parallel-testing-enabled NO \
+            test 2>&1 | tee ci-results/tests.log
+
+      - name: Build Accessibility research target
+        if: ${{ !cancelled() && steps.environment.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          mkdir -p ci-results
+          xcodebuild \
+            -project Anticipate.xcodeproj \
+            -scheme 'Anticipate Accessibility' \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -derivedDataPath .build-ax \
+            build 2>&1 | tee ci-results/accessibility-build.log
+
+      - name: Upload test results and build logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: anticipate-ci-${{ matrix.artifact }}
+          path: ci-results/
+          if-no-files-found: warn
+          retention-days: 14

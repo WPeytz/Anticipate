@@ -7,3 +7,5 @@ xcuserdata/
 .build-ax/
 .env
 .env.*
+
+ci-results/
