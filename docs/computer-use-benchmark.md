@@ -312,7 +312,7 @@ Results in `ci-results/ax-real-*` contain incremental `report.json`, `environmen
 
 ## Extended macOS app pilot (Finder, Notes, Numbers, Safari, Calendar)
 
-The extension is deliberately a separate pilot, with **no measured local results yet**. It does not change the five-task `run-ax-real.sh all` baseline or broaden the production Accessibility allow/block rules. It tests five new app targets at different evidence levels:
+The extension is deliberately a separate pilot, with **initial local results below**. It does not change the five-task `run-ax-real.sh all` baseline or broaden the production Accessibility allow/block rules. It tests five new app targets at different evidence levels:
 
 | Target | Initial scenario | Evidence | Mutation |
 | --- | --- | --- | --- |
@@ -323,6 +323,22 @@ The extension is deliberately a separate pilot, with **no measured local results
 | Safari | Press a named button on a generated local HTML page | Separate AX page-title effect plus Apple Events exact URL identity check | Local synthetic page only |
 
 Discovery success does not imply the corresponding app workflow is achievable. Notes and Calendar storage/sync, Numbers cell editing, and Finder navigation require separate carefully scoped tasks and outcome oracles; this pilot does not create notes/events, edit cells, or alter the Finder block. Safari's outcome is a separate AX observation, not an independent visual oracle. The page has a randomized title, a single local button, a status marker and a content security policy blocking external resources. It requires the exact generated file URL, a single window/tab, foreground and process identity before inspection and again before approval. No coordinate click, network page, or JavaScript browser Automation execution is used by the runner. A mismatch or uncertain receipt is not retried. Safari is left for operator review rather than automatically closing a window.
+
+### Initial extended pilot results — 29 December 2026
+
+Operator-provided terminal summaries from macOS 26.6.2 (build 25G83). UI trials used the isolated `anticipatebench` account. Raw per-trial JSON was not supplied for publication. Evidence categories are deliberately separate, and the previous 100-trial Calculator/TextEdit baseline is unchanged.
+
+| Target | Revision | Evidence | Observed outcome |
+| --- | --- | --- | --- |
+| Finder | `238a69a` | Production app-policy check | 1/1 expected rejection; no Finder inspection or mutation |
+| Safari | `9c80b45` | Local-page task effect | 1/1 matched; accepted-unverified AXPress receipt; separate page-title change matched; 318.3 ms approval-to-receipt |
+| Notes | `9c80b45` | Read-only discovery | 0/2 discovery-ready; 9 then 7 buttons, zero eligible search controls |
+| Numbers | `9c80b45` | Read-only discovery | 0/1 discovery-ready; inspection unavailable, truncated or changed |
+| Calendar | `9c80b45` | Read-only discovery | 0/1 discovery-ready; inspection unavailable, truncated or changed |
+
+Safari initially failed the system-path check: macOS resolved the Apple App Cryptex path, not either original path. After adding that exact location, the generated page loaded but the first production inspection found no eligible marker. A later structural probe at `7288f31` found a same-process AXWebArea and enabled marker with AXPress support. At `9c80b45` the first inspection still missed the marker; a single fresh production inspection recovered, the marker geometry was valid and intersected its window, and the expected page-title effect was observed. This is a discovery recovery, not an automatic mutation retry. The exact cause of the initial inspection miss remains unconfirmed. Permission-gated and setup-only attempts are not successful actions.
+
+The next diagnostic build distinguishes absent production snapshots from truncated snapshots and changed windows. It adds a same-process, bounded toolbar-only structural probe when discovery is not ready. The probe reports role categories and exact allowlisted attribute-match sources, enabled status, AXPress and AXValue settable flags, but does not read AXValue, export control labels, perform a mutation or convert a truncated production snapshot into a pass. These diagnostics are not new measured results. Notes search, Numbers format and Calendar week-view tasks are not yet demonstrated as actionable or semantically verified.
 
 ### Setup
 

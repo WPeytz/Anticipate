@@ -641,9 +641,8 @@ private struct AXRealAppsBenchmark {
                 coordinator.select(target)
                 coordinator.inspect()
                 try await waitIdle(coordinator)
-                guard let snapshot = coordinator.snapshot, !snapshot.truncated, snapshot.windowTitle == title,
-                      try singleTitle(app, target: target) == title else {
-                    throw Failure(message: "Production inspection unavailable, truncated or changed.")
+                guard try singleTitle(app, target: target) == title else {
+                    throw Failure(message: "Production inspection window changed.")
                 }
                 // Compare exact known English labels; never export labels from the
                 // window. Non-English or differently exposed controls fail closed.
@@ -660,15 +659,33 @@ private struct AXRealAppsBenchmark {
                     labels = ["week", "week view"]
                     operation = .press
                 }
-                let candidates = snapshot.controls.filter {
-                    labels.contains(AXControlSafety.normalized($0.label)) && $0.operations.contains(operation)
+                if let snapshot = coordinator.snapshot {
+                    guard snapshot.windowTitle == title else { throw Failure(message: "Production snapshot window changed.") }
+                    let named = snapshot.controls.filter { labels.contains(AXControlSafety.normalized($0.label)) }
+                    let eligible = named.filter { $0.operations.contains(operation) }
+                    row.matched = !snapshot.truncated && eligible.count == 1
+                    row.observed = snapshot.truncated ? "truncated" : (row.matched ? "unique eligible candidate" : "missing or ambiguous")
+                    row.outcome = row.matched ? "discovery_ready" : (snapshot.truncated ? "discovery_truncated" : "discovery_not_ready")
+                    let groups = Dictionary(grouping: snapshot.controls, by: { $0.role })
+                    let counts = groups.keys.sorted().map { "\($0):\(groups[$0]?.count ?? 0)" }.joined(separator: ", ")
+                    let namedSummary = named.map { "\($0.role):enabled=\($0.enabled):ops=\($0.operations.map { $0.rawValue }.joined(separator: ","))" }.joined(separator: "; ")
+                    row.detail = "Read-only production inspection: \(snapshot.controls.count) controls, \(named.count) exact label matches, \(eligible.count) eligible candidates; truncated=\(snapshot.truncated); roles: \(counts); named controls: [\(namedSummary)]."
+                } else {
+                    row.observed = "snapshot unavailable"
+                    row.outcome = "discovery_unavailable"
+                    row.detail = "Production inspection returned no snapshot (error reported=\(coordinator.message != nil))."
                 }
-                row.observed = candidates.count == 1 ? "unique eligible candidate" : "missing or ambiguous"
-                row.matched = candidates.count == 1
-                row.outcome = row.matched ? "discovery_ready" : "discovery_not_ready"
-                let groups = Dictionary(grouping: snapshot.controls, by: { $0.role })
-                let counts = groups.keys.sorted().map { "\($0):\(groups[$0]?.count ?? 0)" }.joined(separator: ", ")
-                row.detail = "Read-only production inspection: \(snapshot.controls.count) controls, \(candidates.count) eligible candidates; roles: \(counts). No mutation or semantic oracle."
+                // Additional structural evidence, never a successful discovery
+                // or substitute for production eligibility.
+                if !row.matched {
+                    do {
+                        let probe = try nativeToolbarProbe(app, target: target, expectedTitle: title, labels: labels)
+                        row.detail += " " + probe
+                    } catch {
+                        row.detail += " Read-only toolbar probe unavailable or target changed."
+                    }
+                }
+                row.detail += " No mutation or semantic oracle."
                 coordinator.cancelReview()
             }
         } catch {
@@ -678,6 +695,85 @@ private struct AXRealAppsBenchmark {
         }
         report.activeTask = nil
         report.trials.append(row); report.completed = true; save()
+    }
+
+    // Structural diagnosis restricted to the same foreground scratch window,
+    // with deeper traversal only inside a toolbar. No AXValue reads, arbitrary
+    // labels, document subtree inspection, preparation or execution.
+    static func nativeToolbarProbe(_ app: NSRunningApplication, target: AXApplicationTarget,
+                                   expectedTitle: String, labels: Set<String>) throws -> String {
+        guard try singleTitle(app, target: target) == expectedTitle else {
+            throw Failure(message: "Toolbar probe window changed.")
+        }
+        let root = AXUIElementCreateApplication(target.pid)
+        _ = AXUIElementSetMessagingTimeout(root, 0.2)
+        func attr(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+            var value: CFTypeRef?
+            return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+        }
+        guard let focused = attr(root, "AXFocusedWindow"), CFGetTypeID(focused) == AXUIElementGetTypeID() else {
+            throw Failure(message: "Toolbar probe focused window unavailable.")
+        }
+        let win = focused as! AXUIElement
+        // Search only window/group containers outside toolbar. Skip scroll,
+        // table, outline, list, text and document areas entirely.
+        let containers: Set<String> = ["AXWindow", "AXGroup", "AXSplitGroup", "AXTabGroup", "AXLayoutArea", "AXToolbar", "AXRadioGroup"]
+        let controlRoles: Set<String> = ["AXButton", "AXMenuButton", "AXPopUpButton", "AXRadioButton", "AXCheckBox",
+                                         "AXTextField", "AXSearchField", "AXTextArea", "AXDisclosureTriangle", "AXSegmentedControl"]
+        var stack: [(AXUIElement, Int, Bool)] = [(win, 0, false)]
+        var visited = 0, toolbarCount = 0, skippedForeign = 0
+        var limited = false
+        var counts: [String: Int] = [:]
+        var candidates: [String] = []
+        let deadline = ProcessInfo.processInfo.systemUptime + 4
+        while let (element, depth, toolbarAncestor) = stack.popLast() {
+            if visited >= 100 || ProcessInfo.processInfo.systemUptime >= deadline { limited = true; break }
+            visited += 1
+            var pid: pid_t = 0
+            guard AXUIElementGetPid(element, &pid) == .success, pid == target.pid else { skippedForeign += 1; continue }
+            guard (attr(element, "AXHidden") as? NSNumber)?.boolValue != true else { continue }
+            let role = attr(element, "AXRole") as? String ?? ""
+            let subrole = attr(element, "AXSubrole") as? String ?? ""
+            guard !AXControlSafety.isSensitive(role), !AXControlSafety.isSensitive(subrole) else { continue }
+            let inToolbar = toolbarAncestor || role == "AXToolbar"
+            if role == "AXToolbar" { toolbarCount += 1 }
+            if inToolbar {
+                counts[controlRoles.contains(role) || containers.contains(role) ? role : "other", default: 0] += 1
+                if controlRoles.contains(role) {
+                    let sources = ["AXTitle", "AXDescription", "AXPlaceholderValue", "AXIdentifier", "AXRoleDescription"].filter { key in
+                        guard let raw = attr(element, key) as? String else { return false }
+                        return labels.contains(AXControlSafety.normalized(raw.trimmingCharacters(in: .whitespacesAndNewlines)))
+                    }
+                    // Search role/subrole classification is permitted without a label.
+                    let searchRole = role == "AXSearchField" || subrole == "AXSearchField"
+                    if !sources.isEmpty || searchRole {
+                        var enabledRaw: CFTypeRef?
+                        let enabledStatus = AXUIElementCopyAttributeValue(element, "AXEnabled" as CFString, &enabledRaw)
+                        var actions: CFArray?
+                        let press = AXUIElementCopyActionNames(element, &actions) == .success &&
+                            (actions as? [String])?.contains("AXPress") == true
+                        var settable = DarwinBoolean(false)
+                        let writable = AXUIElementIsAttributeSettable(element, "AXValue" as CFString, &settable) == .success && settable.boolValue
+                        candidates.append("\(role) searchRole=\(searchRole) exactSources=\(sources.joined(separator: ",")) enabledStatus=\(enabledStatus.rawValue) enabled=\((enabledRaw as? NSNumber)?.boolValue.description ?? "unknown") press=\(press) valueSettable=\(writable)")
+                    }
+                    continue
+                }
+            }
+            guard containers.contains(role) else { continue }
+            var count: CFIndex = 0
+            guard AXUIElementGetAttributeValueCount(element, "AXChildren" as CFString, &count) == .success, count > 0 else { continue }
+            if depth >= (inToolbar ? 10 : 5) { limited = true; continue }
+            if count > 32 { limited = true }
+            var children: CFArray?
+            guard AXUIElementCopyAttributeValues(element, "AXChildren" as CFString, 0, min(count, 32), &children) == .success,
+                  let items = children as? [AXUIElement] else { limited = true; continue }
+            stack.append(contentsOf: items.reversed().map { ($0, depth + 1, inToolbar) })
+        }
+        guard try singleTitle(app, target: target) == expectedTitle,
+              let current = attr(root, "AXFocusedWindow"), CFGetTypeID(current) == AXUIElementGetTypeID(),
+              CFEqual(current, win) else { throw Failure(message: "Toolbar probe window changed.") }
+        let roles = counts.keys.sorted().map { "\($0):\(counts[$0] ?? 0)" }.joined(separator: ",")
+        return "Separate toolbar probe: toolbarCount=\(toolbarCount) visited=\(visited) skippedForeign=\(skippedForeign) limited=\(limited) roles=\(roles) candidates=[\(candidates.joined(separator: "; "))]. Diagnostic only."
     }
 
     // The local page is the only web content that this runner may inspect.
