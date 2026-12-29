@@ -15,6 +15,7 @@ It explores a central question in human–AI interaction: **when should an intel
 ## What it does
 
 - **Context awareness:** observes application transitions and, with permission, upcoming calendar events.
+- **Personalized next-app forecasting:** learns from local app transitions and compares against frequency and first-order Markov baselines in chronological replay.
 - **Contextual memory:** recalls user-authored notes relevant to the current app or event.
 - **Proactive suggestions:** ranks intent hypotheses and decides whether to offer assistance using configurable intervention policies.
 - **On-device interpretation:** optionally uses Apple's Foundation Models framework for advisory interpretation on supported Macs. A deterministic baseline works without it.
@@ -44,6 +45,14 @@ flowchart TD
 The optional model is advisory; it cannot directly choose or execute actions. The Accessibility flow requires separate inspection, control selection and one-time approval. An accepted suggestion and a successful execution are distinct outcomes.
 
 ## Research and evaluation
+
+### Personal next-app prediction
+
+The Intelligence tab forecasts the next distinct foreground application from retained local activity. Run **Run local benchmark** to measure top-1/top-3 accuracy, mean reciprocal rank and Brier score against two baselines. All three are evaluated on the same chronological held-out transitions, predicting before learning each outcome. No personal accuracy is claimed until measured on an actual user's history.
+
+See [prediction benchmark methodology](docs/next-app-prediction.md) for reproduction instructions and limitations.
+
+### Intervention policy
 
 The **Policy Lab** compares four intervention policies using the same 20 synthetic, manually labeled opportunities. The expected fixture results below illustrate the trade-off between useful assistance and unwanted interruption; they are not results from a user study.
 
