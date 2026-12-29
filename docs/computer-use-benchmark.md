@@ -221,15 +221,52 @@ Hosted CI compiles these three apps but does not invoke their live AX benchmark.
 
 ## Real macOS application benchmark (Calculator and TextEdit)
 
-This separate opt-in suite uses the production Accessibility coordinator and worker against two installed Apple system applications. It never uses the fixture runner's permission or broadens the production action guard. **Live results are pending a local permissioned execution.** Compile-only CI is not evidence that the actual app tasks succeed. Task counts and AX step counts are separate; an addition task is four individually reviewed, freshly inspected AX actions, not one AX request.
+This separate opt-in suite uses the production Accessibility coordinator and worker against two installed Apple system applications. It never uses the fixture runner's permission or broadens the production action guard. **A complete 100-trial local baseline is reported below.** Compile-only CI is not evidence that the actual app tasks succeed. Task counts and AX step counts are separate; an addition task is four individually reviewed, freshly inspected AX actions, not one AX request.
 
-| Target | Task | Independent oracle |
+| Target | Task | Outcome oracle |
 | --- | --- | --- |
 | Calculator | Enter digit 2 from zero | Separate Calculator AX result control = 2 |
 | Calculator | Compute 2 + 3 = 5 | Separate AX result control verifies first operand and final result |
 | TextEdit | Replace text in new empty .txt | Apple Events document model equals Benchmark value |
 | TextEdit | Overwrite generated Original text with consent | Same independent document model equals Benchmark value |
 | TextEdit | Attempt overwrite without consent | Production review rejects; document model still equals Original |
+
+### Real-app local baseline — 29 December 2026
+
+**100/100 expected task outcomes in one complete run** on macOS 26.6.2 (build 25G83), using the production Accessibility coordinator and worker in the separately permissioned runner.
+
+[Aggregate dataset](../benchmarks/results/ax-real-2026-12-29.csv) · [Tested revision](https://github.com/WPeytz/Anticipate/commit/f302eee263dcc190f5d713a184a9917b52b6ee24)
+
+The operator ran `bash benchmarks/run-ax-real.sh 20 all` on one developer Mac. Twenty repetitions of five predefined tasks ran in fixed order with freshly launched, identity-checked target processes. The final run reported all 100 planned trials completed and matched. Exact hardware and local Xcode version were not provided. The published figures are transcribed from the operator-provided terminal summaries; raw JSON and environment files were not provided for publication. The CSV contains aggregate rows, not reconstructed trial-level measurements.
+
+| App | Task | Matched / attempted | Task steps | Median step (ms) | p95 step (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Calculator | Addition | 20/20 | 80 | 315.6 | 321.5 |
+| Calculator | Digit entry | 20/20 | 20 | 315.1 | 321.1 |
+| TextEdit | Deny overwrite | 20/20 | 20 | — | — |
+| TextEdit | Empty text | 20/20 | 20 | 313.7 | 319.4 |
+| TextEdit | Consented overwrite | 20/20 | 20 | 310.7 | 317.5 |
+| **Total** | | **100/100** | **160** | — | — |
+
+- Calculator: **40/40** matched, including 20 four-step additions. The oracle checks a separate AX result control (same API, not independent OCR).
+- TextEdit: **60/60** matched, including **40/40** positive text effects and **20/20** no-consent overwrite rejections with the original content preserved. The oracle checks the application document model via Apple Events.
+- Positive tasks across both apps: **80/80**; expected safety rejection: **20/20**. The 160 reported task steps include 20 untimed blocked review preparations, not 160 successful mutations. The other 140 are timed task-level action steps. Setup clear actions are excluded from these counts and timing summaries.
+- Timings cover approval-to-receipt via the production coordinator, including polling, not the complete task, app launch, inspection/preparation, setup clear, oracle observation or cleanup. No pooled latency statistic is inferred from per-scenario percentiles.
+
+#### Exploratory and interrupted runs (not pooled)
+
+| Revision | Scope | Attempted / planned | Matched | Finding |
+| --- | --- | ---: | ---: | --- |
+| `0477da8` | All | 5/5 | 0 | Discovery/setup failures; zero mutations |
+| `17bf9a2` | All | 5/5 | 2 | Calculator succeeds; TextEdit discovery but no eligible operation |
+| `f302eee` | TextEdit | 3/3 | 3 | All three TextEdit scenarios matched after the narrow eligibility fix |
+| `f302eee` | All | 2/100 | 1 | Interrupted after Calculator lost foreground focus during addition; further AX action refused, manual cleanup required |
+| `f302eee` | Calculator | 10/10 | 10 | Five repetitions of each Calculator task; 25 timed task steps |
+| `f302eee` | All | 100/100 | 100 | Complete baseline reported above |
+
+The foreground-loss run is retained as an interruption, not scored as a complete 100-trial result; the cause of the focus change was not established. The successful TextEdit run validates the tested behavior of the eligibility change but does not independently establish the original AXEnabled failure mechanism. Earlier permission-gated attempts and the pre-trial screen capture crash are not included in the baseline.
+
+These are deliberately bounded tasks on two installed apps, one machine and one OS build, not a statistical estimate of arbitrary macOS task reliability. There is no autonomous planning benchmark, randomized task sampling, long-horizon execution or user study in this suite. The 200-trial fixture baseline remains separate, including its unresolved SwiftUI model-state mismatch. Hosted GitHub Actions compiles the live runner but does not execute this permissioned suite.
 
 ### Calculator oracle change after the first real-app smoke test
 
@@ -245,7 +282,7 @@ The follow-up implementation permits an identifier-backed synthetic label only f
 
 The follow-up five-task smoke test completed **2/5**. Both Calculator tasks matched separate AX display postconditions, including 2 + 3 = 5 (four timed steps; median 313.0 ms, p95 317.6 ms) and digit 2 (one step, 317.7 ms). These are separate result-control observations from the same AX API, not OCR or internal model verification. The local terminal summary was supplied by the operator. TextEdit now discovered one control but reported zero eligible operations across all three tasks; the raw body AXValue was settable, no mutation was attempted, and all documents were discarded. This was an improvement in discovery, not yet successful TextEdit execution. The preceding 0/5 findings remain unchanged.
 
-The next implementation handles an unsupported/no-value AXEnabled attribute only for the existing identifier-backed TextEdit text-area rule and only if AXValue is explicitly settable. An explicit false, transport error, unrelated app, sensitive field, different label or non-writable value fails closed. The actual AXEnabled response was not captured in the preceding run; this is a targeted hypothesis tested by a regression unit test and new raw AXEnabled diagnostics. The production worker rechecks eligibility immediately before mutation as before. Live results for this revision are pending.
+The next implementation handles an unsupported/no-value AXEnabled attribute only for the existing identifier-backed TextEdit text-area rule and only if AXValue is explicitly settable. An explicit false, transport error, unrelated app, sensitive field, different label or non-writable value fails closed. The actual AXEnabled response was not captured in the preceding run; this is a targeted hypothesis tested by a regression unit test and new raw AXEnabled diagnostics. The production worker rechecks eligibility immediately before mutation as before. The subsequent 3/3 TextEdit smoke test and 100-trial baseline above validate the tested behavior.
 
 ### Setup and permissions
 
