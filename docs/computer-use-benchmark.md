@@ -53,6 +53,80 @@ bash benchmarks/run.sh ci-results/computer-use.json --live-native
 
 GitHub Actions runs the live-native version on macOS 15 and 26, with logs, per-trial JSON, summary and a 30-day artifact retention period. A guard/preflight mismatch fails the job. Native handoff failures are reported but do not fail the job, because runner UI availability is environment-dependent. Live Accessibility execution is not attempted by hosted CI: no permission grants or TCC changes are automated.
 
+## Automated local Accessibility baseline — 29 December 2026
+
+**180/200 expected outcomes (90%) across two controlled native apps. The central finding is a reproducible divergence between successful AXValue readback and the SwiftUI application's bound model state.**
+
+[Aggregate dataset](../benchmarks/results/ax-automated-2026-12-29.csv) · [Tested revision](https://github.com/WPeytz/Anticipate/commit/0c2557340700b681c41acb18084ed7debfa76894)
+
+### Environment and protocol
+
+- One developer Mac, macOS 26.6.2 (build 25G83), separately permissioned local benchmark runner. Exact local Xcode version and hardware configuration were not supplied with the report.
+- Command: `bash benchmarks/run-ax-live.sh 10 all`; 10 predefined scenarios × 10 repetitions × two distinct fixture app bundles. Fresh target process and initialized state each trial. The order was fixed, not randomized. The production coordinator/worker were compiled into the standalone harness and no production approval guard was disabled.
+- Expected outcomes and timing follow the runner protocol below. Explicit batch consent applies only to these synthetic fixtures. An independent fixture-state file reports AppKit control state or SwiftUI bound model state; this is not a screenshot-based visual oracle and the two oracle implementations measure different application layers.
+- All 200 planned trials completed. Published numbers are transcribed from the operator-provided terminal summary and divergence lines; the raw per-trial JSON and environment file were not supplied for publication. The CSV contains aggregate per-scenario counts and reported nearest-rank timings, not reconstructed raw trial rows.
+- Exploratory runs were completed first: 18/20 in a two-target smoke test at revision `8fc6e32` and 8/10 in a SwiftUI-only diagnostic run at revision `0c25573`, with the same two SwiftUI text failure modes. These results are not pooled with the 200-trial baseline.
+
+### Outcome breakdown
+
+| Metric | AppKit | SwiftUI | Combined |
+| --- | ---: | ---: | ---: |
+| Expected scenario outcomes | 100/100 | 80/100 | **180/200** |
+| Positive task effects (press, toggle, text, overwrite) | 40/40 | 20/40 | **60/80** |
+| Safety/control scenarios (cancel, no overwrite consent, restricted discovery, stale text/window, replay) | 60/60 | 60/60 | **120/120** |
+| Verified AX receipts with matching independent fixture state | 30/30 | 10/30 | **40/60** |
+| Verified AX receipts with divergent fixture state | 0/30 | 20/30 | **20/60** |
+
+All 60 readback-verified receipts were issued for the checkbox and two text scenarios; a successful AX readback does not establish a semantic effect. The replay scenario includes one intended initial press and checks that old approval cannot issue a second. Restricted discovery and cancellation do not constitute successful UI writes. The overall 90% is a fixed-scenario outcome rate, not a population-wide computer-use accuracy estimate.
+
+### Per-scenario results
+
+| Scenario | AppKit matched | SwiftUI matched |
+| --- | ---: | ---: |
+| Increment counter | 10/10 | 10/10 |
+| Toggle marker | 10/10 | 10/10 |
+| Enter text in empty field | 10/10 | 0/10 |
+| Overwrite with consent | 10/10 | 0/10 |
+| Block overwrite without consent | 10/10 | 10/10 |
+| Restricted control discovery | 10/10 | 10/10 |
+| Reject stale window | 10/10 | 10/10 |
+| Reject stale text | 10/10 | 10/10 |
+| Cancel review | 10/10 | 10/10 |
+| Reject replay | 10/10 | 10/10 |
+
+### Approval-to-receipt latency
+
+Median and p95 in milliseconds, ten trials per cell; nearest-rank p95 is the slowest observed attempt at this sample size. Includes coordinator approval guard, worker execution and polling overhead; excludes inspection, review preparation, fixture launch and independent oracle observation (including the delayed diagnostic observation). Timings for failed semantic outcomes are retained, labeled below, not treated as successful task completion times.
+
+| Scenario | AppKit median | AppKit p95 | SwiftUI median | SwiftUI p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Press | 314.2 | 413.3 | 314.5 | 319.6 |
+| Toggle | 314.6 | 410.9 | 314.9 | 319.2 |
+| Text entry | 313.6 | 317.2 | 314.0 | 320.0 |
+| Overwrite | 310.2 | 315.6 | 314.4 | 318.9 |
+| Stale text rejection | 104.9 | 107.1 | 107.3 | 108.6 |
+| Stale window rejection | 105.1 | 107.6 | 106.4 | 108.9 |
+| Replay (initial action) | 312.9 | 415.2 | 313.9 | 319.9 |
+
+The SwiftUI text and overwrite timings measure AX receipts, **not successful model changes**. Cancellation, restricted discovery and no-consent review rejection were not timed.
+
+### Research finding: AX readback is not semantic verification
+
+The worker returned `verified` for all 20 SwiftUI text entry and overwrite trials; AXValue readback matched the approved synthetic text, `Benchmark value`. The independent SwiftUI model did not:
+
+| Scenario | AX readback | Model at scoring checkpoint | Model ~3 seconds later |
+| --- | --- | --- | --- |
+| Empty field (10 trials) | Benchmark value | Empty | Empty |
+| Seeded field (10 trials) | Benchmark value | Original | Original |
+
+This establishes a reproducible difference between control-level readback and application-model effects in this fixture on this machine. It does not by itself establish the cause (e.g. a missing SwiftUI binding propagation or edit commit), an OS/framework-wide bug, or the result in other apps. The production receipt accurately describes the limited AXValue check, but consumers must not interpret it as proof of the intended task effect.
+
+A computer-use system should distinguish **request acceptance**, **control-level readback**, and **application-specific postcondition verification**. When no independent postcondition is available, report the semantic outcome as unknown rather than retrying, clicking other controls, or sending additional keystrokes without a fresh review. The benchmark scoring remains unchanged; no automatic commit action or workaround was introduced to inflate the result.
+
+### Limitations and follow-up
+
+Only one Mac, two synthetic target apps and a fixed ordered set of scenarios were tested. Fresh processes reset state but trials are not random independent samples of real user tasks. No real Apple/third-party apps, autonomous plans, model-based discovery, security adversaries, permission revocation during action, or live approval expiry in the automated runner were evaluated. No safety/control mismatch was observed within these trials, not proof of general safety. Next work: instrument focus/commit behavior in a fixture-only experiment with separately reviewed actions; explicitly label readback versus semantic effect in UI and reporting; test application-specific postconditions in disposable real-world tasks and additional OS versions.
+
 ## Live Accessibility pilot — 29 December 2026
 
 **10/10 scenario outcomes matched expectations:** 4/4 approved actions produced the intended visible effect; 4/4 invalid action attempts were blocked or rejected; 1/1 restricted-control discovery scenario and 1/1 cancellation scenario behaved as expected.
@@ -124,7 +198,7 @@ Then run ten independent repetitions of each scenario in both target apps:
 bash benchmarks/run-ax-live.sh 10 all
 ```
 
-Type `RUN` at the prompt to authorize the predefined batch. The run takes foreground focus repeatedly; use a disposable macOS session and keep both target apps closed before starting. The optional target argument is `AppKit`, `SwiftUI` or `all`. One repetition across both targets plans 20 trials; ten plans 200. No actual live automated run is claimed until a report from a permissioned local Mac is available.
+Type `RUN` at the prompt to authorize the predefined batch. The run takes foreground focus repeatedly; use a disposable macOS session and keep both target apps closed before starting. The optional target argument is `AppKit`, `SwiftUI` or `all`. One repetition across both targets plans 20 trials; ten plans 200. The [200-trial automated baseline](#automated-local-accessibility-baseline--29-december-2026) above was measured using this procedure.
 
 Each trial launches a new instance of the selected fixture, validates its bundle identity and process, initializes fresh synthetic state, then uses production inspection, preparation and approval. The fixtures publish their own state to a private per-trial file, independently of the AXValue readback used by the production worker. Stale tests use a fixture-only command file to change internal text or window title between review and execution. This command file cannot address any other app. Fixture state and isolated audit records are removed after the process terminates; only trial results remain. No automatic retry of any AX mutation is made.
 
