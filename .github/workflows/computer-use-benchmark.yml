@@ -59,6 +59,8 @@ jobs:
         run: bash benchmarks/build-ax-fixture.sh
       - name: Compile local live Accessibility benchmark and both targets (no AX execution)
         run: bash benchmarks/build-ax-live.sh
+      - name: Compile real-app runner (no AX, OCR or Automation execution)
+        run: bash benchmarks/build-ax-real.sh
       - name: Publish summary
         if: always()
         run: |

@@ -219,6 +219,50 @@ The output directory `ci-results/ax-run-*` contains incremental `report.json`, `
 
 Hosted CI compiles these three apps but does not invoke their live AX benchmark. Only the operator's Mac runs it after an explicit grant. The permission-expiry scenario is still manual in this version. AppKit and SwiftUI target results measure cross-toolkit controlled interactions, not coverage of real Apple or third-party applications. Subsequent work should add individually reviewed, isolated tasks and independent outcome oracles for actual applications (e.g. Calculator and disposable TextEdit documents), without generalizing batch permission to personal apps or data.
 
+## Real macOS application benchmark (Calculator and TextEdit)
+
+This separate opt-in suite uses the production Accessibility coordinator and worker against two installed Apple system applications. It never uses the fixture runner's permission or broadens the production action guard. **Live results are pending a local permissioned execution.** Compile-only CI is not evidence that the actual app tasks succeed. Task counts and AX step counts are separate; an addition task is four individually reviewed, freshly inspected AX actions, not one AX request.
+
+| Target | Task | Independent oracle |
+| --- | --- | --- |
+| Calculator | Enter digit 2 from zero | Calculator window display OCR = 2 |
+| Calculator | Compute 2 + 3 = 5 | Display OCR verifies first operand and final result |
+| TextEdit | Replace text in new empty .txt | Apple Events document model equals Benchmark value |
+| TextEdit | Overwrite generated Original text with consent | Same independent document model equals Benchmark value |
+| TextEdit | Attempt overwrite without consent | Production review rejects; document model still equals Original |
+
+### Setup and permissions
+
+Use macOS 14+ with Xcode 16.4+; build in a non-synced developer directory rather than Desktop/iCloud if signing fails. Quit Calculator and TextEdit yourself after saving any personal work. Leave Calculator in Basic mode with history hidden when quitting. The suite will not attach to apps already running. A separate local runner is built so the existing fixture runner need not be rebuilt or reauthorized.
+
+```bash
+bash benchmarks/build-ax-real.sh
+bash benchmarks/run-ax-real.sh --request-accessibility
+```
+
+Grant **Anticipate Real App Benchmark** access explicitly in System Settings → Privacy & Security → Accessibility. For Calculator's independent in-memory window OCR, also run:
+
+```bash
+bash benchmarks/run-ax-real.sh --request-screen
+```
+
+Grant Screen & System Audio Recording / Screen Recording to this specific runner only if comfortable (it captures no audio). The implementation captures only a single on-screen window belonging to the launched Calculator process, crops the upper display area, and uses local Vision OCR; no image is saved or transmitted. Ambiguous OCR is recorded as unavailable, not guessed. Calculator operation labels and window geometry may vary by OS and localization.
+
+TextEdit's first document oracle query requests Automation permission to control **TextEdit** via Apple Events. Review the system prompt and grant only that target if comfortable. The script checks exactly one document and its exact generated path before reading document text or discarding it. Unexpected text is reported as an opaque synthetic-state mismatch, not recorded verbatim. No user document is intentionally opened, read, saved or closed. If the independent oracle is unavailable or document identity changes, the runner refuses further action and may leave a disposable document for manual inspection and cleanup.
+
+### Run locally
+
+Start with one application at a time (two Calculator tasks, three TextEdit tasks):
+
+```bash
+bash benchmarks/run-ax-real.sh 1 Calculator
+bash benchmarks/run-ax-real.sh 1 TextEdit
+```
+
+Type `RUN` to explicitly authorize the fixed batch. Do not interact with target apps while the run is executing. Once the smoke tests work, `bash benchmarks/run-ax-real.sh 10 all` plans 50 independent tasks (each task launches a fresh app process). Repetitions are bounded to 1–20. The runner verifies the system app's bundle ID, system path, launch identity and a single foreground focused window. It aborts on ambiguity, uses no coordinate clicking or synthetic keystrokes, performs no automatic retries, and stops on uncertain AX execution or unresolved cleanup. Calculator may clear the restored scratch display with an explicitly covered setup action before verifying zero; this setup step is recorded separately from timed task steps. Calculator may retain scratch calculation history and TextEdit may retain recent-file metadata; use a disposable macOS session if that is undesirable. Scripted TextEdit cleanup discards only the verified generated document without saving. The target apps are terminated normally, never force-quit. If cleanup is not safe, the suite stops and leaves the target and disposable file for manual review.
+
+Results in `ci-results/ax-real-*` contain incremental `report.json`, `environment.txt` and `summary.md` with expected and observed task postconditions, per-step receipts, approval timing, failure reason, and cleanup status. Failures are retained; incomplete runs, task mismatches and manual-required cleanup exit nonzero. OCR is a separate visual evidence channel, while Apple Events supplies an independent application-model observation; neither establishes broader user intent. No result from this suite should be pooled with the controlled fixture baseline without identifying the different task and verification definitions. Build success, app launch, and a successful AX request are not real-app task success.
+
 ## Live Accessibility: repeatable interactive protocol
 
 The fixture is a minimal, inert AppKit app that exposes a button, checkbox, plain text field, secure field, disabled button and an inert potentially risky label. It has no network calls, accounts, real data or persistent state.
