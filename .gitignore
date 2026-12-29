@@ -9,3 +9,5 @@ xcuserdata/
 .env.*
 
 ci-results/
+
+.build-benchmark/

@@ -1,0 +1,70 @@
+name: Computer-use benchmark
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Anticipate/**'
+      - 'benchmarks/**'
+      - '.github/workflows/computer-use-benchmark.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Anticipate/**'
+      - 'benchmarks/**'
+      - '.github/workflows/computer-use-benchmark.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS 15 / Xcode 16.4
+            runner: macos-15
+            xcode: '16.4'
+            artifact: macos-15
+          - label: macOS 26 / Xcode 26.6
+            runner: macos-26
+            xcode: '26.6'
+            artifact: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Environment
+        run: |
+          sw_vers
+          xcodebuild -version
+          uname -m
+          mkdir -p ci-results
+      - name: Benchmark synthetic guards and real native handoffs
+        run: |
+          set -o pipefail
+          bash benchmarks/run.sh ci-results/computer-use.json --live-native | tee ci-results/computer-use.log
+      - name: Publish summary
+        if: always()
+        run: |
+          if [ -f ci-results/computer-use.json ]; then
+            python3 benchmarks/summarize.py ci-results/computer-use.json >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: computer-use-benchmark-${{ matrix.artifact }}
+          path: ci-results/
+          if-no-files-found: warn
+          retention-days: 30
