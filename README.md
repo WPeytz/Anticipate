@@ -56,7 +56,7 @@ The **Policy Lab** compares four intervention policies using the same 20 synthet
 
 Utility is defined as helpful shown − unwanted shown − 0.5 × helpful missed. The weights and synthetic labels are illustrative, not empirically validated. Live feedback is tracked separately.
 
-The source includes **65 XCTest methods** covering storage, context, memory, intent, policy, approvals and audit behavior. The [macOS CI workflow](https://github.com/WPeytz/Anticipate/actions/workflows/macos.yml) builds the sandboxed app and runs these tests on macOS 15 / Xcode 16.4 and macOS 26 / Xcode 26.6. It also builds the separate Accessibility research target. The workflow status above reports automated results; actual cross-app Accessibility behavior and model availability require separate verification on a Mac.
+The source includes **66 XCTest methods** covering storage, context, memory, intent, policy, approvals and audit behavior. The [macOS CI workflow](https://github.com/WPeytz/Anticipate/actions/workflows/macos.yml) builds the sandboxed app and runs these tests on macOS 15 / Xcode 16.4 and macOS 26 / Xcode 26.6. It also builds the separate Accessibility research target. The workflow status above reports automated results; actual cross-app Accessibility behavior and model availability require separate verification on a Mac.
 
 ### Computer-use reliability
 

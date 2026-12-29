@@ -26,6 +26,8 @@ private struct DiagnosticNode: Encodable {
     let subrole: String
     let labelSources: [String]
     let valueSettable: Bool
+    let enabledStatus: Int32
+    let enabledValue: Bool?
     let press: Bool
     let valueKind: String?
     let valueShape: String?
@@ -173,7 +175,10 @@ private struct AXRealAppsBenchmark {
               try singleTitle(app, target: target) == title else { throw Failure(message: "Inspection unavailable or window changed.") }
         let choices = snapshot.controls.filter { selector($0) && $0.operations.contains(operation) }
         guard choices.count == 1, let control = choices.first else {
-            throw Failure(message: "Expected unique supported named control unavailable or ambiguous. No fallback. Production inspection: \(snapshot.controls.count) controls, \(choices.count) eligible matches, truncated: \(snapshot.truncated).")
+            let metadata = snapshot.controls.prefix(12).map { control in
+                "\(control.role) enabled=\(control.enabled) operations=\(control.operations.map { $0.rawValue }.joined(separator: ","))"
+            }.joined(separator: "; ")
+            throw Failure(message: "Expected unique supported named control unavailable or ambiguous. No fallback. Production inspection: \(snapshot.controls.count) controls, \(choices.count) eligible matches, truncated: \(snapshot.truncated). \(metadata)")
         }
         c.prepare(control: control, operation: operation, replacement: replacement, allowReplaceExisting: consent)
         try await waitIdle(c)
@@ -342,6 +347,9 @@ private struct AXRealAppsBenchmark {
             let labelSources = ["AXTitle", "AXDescription", "AXPlaceholderValue", "AXTitleUIElement", "AXIdentifier", "AXRoleDescription"].filter {
                 nonempty(attr(element, $0))
             }
+            var enabledRaw: CFTypeRef?
+            let enabledStatus = AXUIElementCopyAttributeValue(element, "AXEnabled" as CFString, &enabledRaw)
+            let enabledValue = (enabledRaw as? NSNumber)?.boolValue
             var settable = DarwinBoolean(false)
             let writable = AXUIElementIsAttributeSettable(element, "AXValue" as CFString, &settable) == .success && settable.boolValue
             var actions: CFArray?
@@ -373,7 +381,8 @@ private struct AXRealAppsBenchmark {
             }
             let y = geometry(element).map { Double(($0.midY - bounds.minY) / bounds.height) }
             result.append(DiagnosticNode(path: path.map(String.init).joined(separator: "."), role: role, subrole: subrole,
-                                         labelSources: labelSources, valueSettable: writable, press: press,
+                                         labelSources: labelSources, valueSettable: writable, enabledStatus: enabledStatus.rawValue,
+                                         enabledValue: enabledValue, press: press,
                                          valueKind: kind, valueShape: shape, relativeCenterY: y, children: count))
             if ["AXTextArea", "AXTextField", "AXStaticText", "AXButton", "AXCheckBox", "AXRadioButton",
                 "AXMenu", "AXMenuBar", "AXToolbar", "AXTable", "AXOutline", "AXList"].contains(role) { continue }

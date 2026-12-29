@@ -136,6 +136,19 @@ enum AXControlSafety {
         return "TextEdit text area (identifier: \(identifier))"
     }
 
+    /// TextEdit's native document body can advertise writable AXValue without
+    /// publishing AXEnabled. Only an unsupported/no-value AXEnabled response
+    /// qualifies, never an explicit false, transport error, or arbitrary app.
+    static func eligibleEnabledState(explicit: Bool?, enabledAttributeUnavailable: Bool,
+                                     bundleID: String, role: String, subrole: String,
+                                     identifier: String, label: String, valueSettable: Bool) -> Bool {
+        if let explicit { return explicit }
+        guard enabledAttributeUnavailable, valueSettable,
+              let fallback = textEditIdentifierLabel(bundleID: bundleID, role: role, subrole: subrole, identifier: identifier),
+              fallback == label else { return false }
+        return true
+    }
+
     static func permits(operation: AXControlOperation, role: String, subrole: String, label: String) -> Bool {
         let clean = label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, clean.count <= 160,
