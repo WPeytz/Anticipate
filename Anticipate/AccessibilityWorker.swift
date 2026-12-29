@@ -167,12 +167,14 @@ final class AccessibilityWorker: @unchecked Sendable {
         return (values as? [AXUIElement] ?? [], count > limit)
     }
 
-    private func label(_ element: AXUIElement) -> String {
+    private func label(_ element: AXUIElement, target: AXApplicationTarget) -> String {
         for name in ["AXTitle", "AXDescription", "AXPlaceholderValue"] {
             if let value = string(element, name)?.trimmingCharacters(in: .whitespacesAndNewlines),
                !value.isEmpty { return value }
         }
-        return ""
+        return AXControlSafety.textEditIdentifierLabel(bundleID: target.bundleID,
+            role: string(element, "AXRole") ?? "", subrole: string(element, "AXSubrole") ?? "",
+            identifier: string(element, "AXIdentifier") ?? "") ?? ""
     }
 
     private func operations(_ element: AXUIElement, role: String, subrole: String, label: String) -> [AXControlOperation] {
@@ -227,7 +229,7 @@ final class AccessibilityWorker: @unchecked Sendable {
             guard !AXControlSafety.isSensitive(role), !AXControlSafety.isSensitive(subrole) else { continue }
 
             if interactive.contains(role) {
-                let name = label(element)
+                let name = label(element, target: target)
                 if !name.isEmpty, name.count <= 160, !AXControlSafety.isSensitive(name),
                    let frame = rect(element), frame.intersects(bounds) {
                     let enabled = bool(element, "AXEnabled") == true
@@ -286,7 +288,7 @@ final class AccessibilityWorker: @unchecked Sendable {
         guard CFEqual(element, original.element), belongs(element, pid: target.pid),
               string(element, "AXRole") == original.description.role,
               (string(element, "AXSubrole") ?? "") == original.description.subrole,
-              label(element) == original.description.label,
+              label(element, target: target) == original.description.label,
               (string(element, "AXIdentifier") ?? "") == original.identifier,
               rect(element) == original.frame, original.frame.intersects(session.windowFrame),
               operations(element, role: original.description.role, subrole: original.description.subrole,
