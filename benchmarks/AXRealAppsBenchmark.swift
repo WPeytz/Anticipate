@@ -725,6 +725,20 @@ private struct AXRealAppsBenchmark {
             throw Failure(message: "Safari diagnostic window unavailable.")
         }
         let win = focused as! AXUIElement
+        func geometry(_ element: AXUIElement) -> CGRect? {
+            guard let p = attr(element, "AXPosition"), CFGetTypeID(p) == AXValueGetTypeID(),
+                  let s = attr(element, "AXSize"), CFGetTypeID(s) == AXValueGetTypeID(),
+                  AXValueGetType(p as! AXValue) == .cgPoint,
+                  AXValueGetType(s as! AXValue) == .cgSize else { return nil }
+            var pt = CGPoint.zero
+            var size = CGSize.zero
+            guard AXValueGetValue(p as! AXValue, .cgPoint, &pt),
+                  AXValueGetValue(s as! AXValue, .cgSize, &size),
+                  pt.x.isFinite, pt.y.isFinite, size.width.isFinite, size.height.isFinite,
+                  size.width > 0, size.height > 0 else { return nil }
+            return CGRect(origin: pt, size: size)
+        }
+        let bounds = geometry(win)
         var stack: [(AXUIElement, Int)] = [(win, 0)]
         var counts: [String: Int] = [:]
         var foreign = 0, hidden = 0, visited = 0, web = 0
@@ -759,7 +773,7 @@ private struct AXRealAppsBenchmark {
                         (actions as? [String])?.contains("AXPress") == true
                     var enabled: CFTypeRef?
                     let status = AXUIElementCopyAttributeValue(element, "AXEnabled" as CFString, &enabled)
-                    marker.append("depth=\(depth) nameSources=\(nameMatches.joined(separator: ",")) identifierMatches=\(identifierMatches) enabledStatus=\(status.rawValue) enabled=\((enabled as? NSNumber)?.boolValue.description ?? "unknown") press=\(press) geometryPresent=\(attr(element, "AXPosition") != nil && attr(element, "AXSize") != nil)")
+                    marker.append("depth=\(depth) nameSources=\(nameMatches.joined(separator: ",")) identifierMatches=\(identifierMatches) enabledStatus=\(status.rawValue) enabled=\((enabled as? NSNumber)?.boolValue.description ?? "unknown") press=\(press) geometryValid=\(geometry(element) != nil) intersectsWindow=\(geometry(element).flatMap { frame in bounds.map { frame.intersects($0) } }?.description ?? "unknown")")
                 }
             }
             if ["AXButton", "AXTextField", "AXTextArea", "AXStaticText", "AXCheckBox", "AXRadioButton",
@@ -840,15 +854,40 @@ private struct AXRealAppsBenchmark {
         }
         try safariOwnsPage(app, target: target, page: page)
         let initialWindowTitle = try singleTitle(app, target: target)
+        let isMarker: (AXControlDescription) -> Bool = { $0.role == "AXButton" && $0.label == "Benchmark marker" }
+        var inspectionNote = ""
         do {
             try await prepare(coordinator, app: app, target: target, document: nil,
-                              selector: { $0.role == "AXButton" && $0.label == "Benchmark marker" }, operation: .press)
+                              selector: isMarker, operation: .press)
         } catch {
-            // Diagnostics do not change production policy or retry a mutation.
             let detail = error.localizedDescription
-            let diagnostic = (try? safariDiscovery(app, target: target, page: page,
-                                                    expectedTitle: initialWindowTitle)) ?? "Safari structural probe unavailable."
-            throw Failure(message: detail + " " + diagnostic)
+            let diagnostic = try? safariDiscovery(app, target: target, page: page,
+                                                   expectedTitle: initialWindowTitle)
+            // Only retry discovery of an absent eligible control. Ambiguity,
+            // truncation, changed identity, timeout, or any prepared action
+            // fails closed. No approval or AX mutation has occurred here.
+            guard let diagnostic, let snapshot = coordinator.snapshot, !snapshot.truncated,
+                  coordinator.plan == nil, !coordinator.isBusy,
+                  snapshot.controls.filter({ isMarker($0) && $0.operations.contains(.press) }).isEmpty else {
+                throw Failure(message: detail + " " + (diagnostic ?? "Safari structural probe unavailable."))
+            }
+            try await sleep(500)
+            try safariOwnsPage(app, target: target, page: page)
+            guard try singleTitle(app, target: target) == initialWindowTitle else {
+                throw Failure(message: "Safari window changed before fresh inspection.")
+            }
+            do {
+                try await prepare(coordinator, app: app, target: target, document: nil,
+                                  selector: isMarker, operation: .press)
+            } catch {
+                let fresh = (try? safariDiscovery(app, target: target, page: page,
+                                                   expectedTitle: initialWindowTitle)) ?? "Fresh structural probe unavailable."
+                throw Failure(message: "Initial inspection: " + detail + " " + diagnostic + " Fresh inspection: " + error.localizedDescription + " " + fresh)
+            }
+            inspectionNote = "Initial inspection had no eligible marker; one fresh inspection was required. " + diagnostic + " "
+        }
+        guard coordinator.snapshot?.truncated == false, coordinator.plan != nil else {
+            throw Failure(message: "Safari inspection truncated or review unavailable; no action.")
         }
         try safariOwnsPage(app, target: target, page: page)
         guard matchesTitle(try singleTitle(app, target: target), title) else {
@@ -865,7 +904,7 @@ private struct AXRealAppsBenchmark {
         row.observed = matchesTitle(observed, changed) ? "changed" : "not changed"
         row.matched = row.observed == row.expected
         row.outcome = row.matched ? "matched" : "outcome_mismatch"
-        row.detail = "Separate generated page-title effect via AX window observation; URL identity checked with Apple Events. Not an independent visual oracle. Close the generated page yourself."
+        row.detail = inspectionNote + "Separate generated page-title effect via AX window observation; URL identity checked with Apple Events. Not an independent visual oracle. Close the generated page yourself."
     }
 
 }
