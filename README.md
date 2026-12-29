@@ -10,7 +10,7 @@ It explores a central question in human–AI interaction: **when should an intel
 
 **Version 0.8.0** · Swift / SwiftUI · macOS · Research prototype
 
-[![macOS CI](https://github.com/WPeytz/Anticipate/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/WPeytz/Anticipate/actions/workflows/macos.yml)
+[![macOS CI](https://github.com/WPeytz/Anticipate/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/WPeytz/Anticipate/actions/workflows/macos.yml) [![Computer-use benchmark](https://github.com/WPeytz/Anticipate/actions/workflows/computer-use-benchmark.yml/badge.svg?branch=main)](https://github.com/WPeytz/Anticipate/actions/workflows/computer-use-benchmark.yml)
 
 ## What it does
 
@@ -58,6 +58,19 @@ Utility is defined as helpful shown − unwanted shown − 0.5 × helpful missed
 
 The source includes **64 XCTest methods** covering storage, context, memory, intent, policy, approvals and audit behavior. The [macOS CI workflow](https://github.com/WPeytz/Anticipate/actions/workflows/macos.yml) builds the sandboxed app and runs these tests on macOS 15 / Xcode 16.4 and macOS 26 / Xcode 26.6. It also builds the separate Accessibility research target. The workflow status above reports automated results; actual cross-app Accessibility behavior and model availability still require manual verification on a Mac.
 
+### Computer-use reliability
+
+The [reproducible benchmark](docs/computer-use-benchmark.md) evaluates the production approval guards and native executor on two macOS runners. The [first run](https://github.com/WPeytz/Anticipate/actions/runs/52570980761) measured:
+
+| Evidence layer | Expected outcomes |
+| --- | ---: |
+| Native approval guard (synthetic) | 320/320 |
+| Accessibility approval guard (synthetic) | 400/400 |
+| Filesystem preflight (real temporary files) | 60/60 |
+| Native OS handoffs (TextEdit and Finder) | 60/60 |
+
+These are repeated fixed cases, not a population-wide reliability estimate. Native handoffs confirm the intended running app, not the semantic end result. Live cross-app Accessibility execution requires an explicitly permissioned interactive Mac and remains unmeasured. The benchmark includes an inert native fixture and a manual protocol for that next phase.
+
 ## Getting started
 
 Requirements: macOS 13+ and Xcode 15+ for the baseline. Optional on-device model interpretation requires Xcode 26+, macOS 26+ and an available compatible system model.
@@ -87,7 +100,7 @@ Accessibility is a powerful operating-system permission; the prototype's conserv
 ## Next steps
 
 - Review the automated build and test results; manually validate live Accessibility and Foundation Models behavior on a compatible Mac.
-- Benchmark Accessibility coverage, stale-target rejection and readback reliability on harmless tasks.
+- Run the controlled live Accessibility experiment to measure discovery, stale-target rejection, exact readback and independently observed task effects.
 - Evaluate intervention precision and interruption cost with consented user-study data.
 
 [Detailed implementation, setup, and validation guide](docs/technical-guide.md) · [William Peytz — portfolio and writing](https://www.williampeytz.com/)

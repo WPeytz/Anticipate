@@ -55,6 +55,8 @@ jobs:
         run: |
           set -o pipefail
           bash benchmarks/run.sh ci-results/computer-use.json --live-native | tee ci-results/computer-use.log
+      - name: Compile the interactive Accessibility fixture
+        run: bash benchmarks/build-ax-fixture.sh
       - name: Publish summary
         if: always()
         run: |
