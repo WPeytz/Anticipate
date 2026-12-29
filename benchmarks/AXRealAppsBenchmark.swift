@@ -255,20 +255,6 @@ private struct AXRealAppsBenchmark {
             throw Failure(message: "Calculator display window geometry unavailable.")
         }
         let win = focused as! AXUIElement
-        func geometry(_ element: AXUIElement) -> CGRect? {
-            guard let p = attr(element, "AXPosition"), CFGetTypeID(p) == AXValueGetTypeID(),
-                  let s = attr(element, "AXSize"), CFGetTypeID(s) == AXValueGetTypeID(),
-                  AXValueGetType(p as! AXValue) == .cgPoint,
-                  AXValueGetType(s as! AXValue) == .cgSize else { return nil }
-            var pt = CGPoint.zero
-            var size = CGSize.zero
-            guard AXValueGetValue(p as! AXValue, .cgPoint, &pt),
-                  AXValueGetValue(s as! AXValue, .cgSize, &size),
-                  pt.x.isFinite, pt.y.isFinite, size.width.isFinite, size.height.isFinite,
-                  size.width > 0, size.height > 0 else { return nil }
-            return CGRect(origin: pt, size: size)
-        }
-        let bounds = geometry(win)
         var stack: [(AXUIElement, Int)] = [(win, 0)]
         var advanced = 0
         var truncated = false
@@ -739,6 +725,20 @@ private struct AXRealAppsBenchmark {
             throw Failure(message: "Safari diagnostic window unavailable.")
         }
         let win = focused as! AXUIElement
+        func geometry(_ element: AXUIElement) -> CGRect? {
+            guard let p = attr(element, "AXPosition"), CFGetTypeID(p) == AXValueGetTypeID(),
+                  let s = attr(element, "AXSize"), CFGetTypeID(s) == AXValueGetTypeID(),
+                  AXValueGetType(p as! AXValue) == .cgPoint,
+                  AXValueGetType(s as! AXValue) == .cgSize else { return nil }
+            var pt = CGPoint.zero
+            var size = CGSize.zero
+            guard AXValueGetValue(p as! AXValue, .cgPoint, &pt),
+                  AXValueGetValue(s as! AXValue, .cgSize, &size),
+                  pt.x.isFinite, pt.y.isFinite, size.width.isFinite, size.height.isFinite,
+                  size.width > 0, size.height > 0 else { return nil }
+            return CGRect(origin: pt, size: size)
+        }
+        let bounds = geometry(win)
         var stack: [(AXUIElement, Int)] = [(win, 0)]
         var counts: [String: Int] = [:]
         var foreign = 0, hidden = 0, visited = 0, web = 0
