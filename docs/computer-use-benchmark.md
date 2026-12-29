@@ -25,7 +25,7 @@ Each cell contains 10 trials. Timings include target resolution, preflight and t
 | Open generated text document | 86.05 ms | 303.38 ms | 143.02 ms | 1477.59 ms |
 | Open generated folder | 64.07 ms | 1065.68 ms | 183.29 ms | 1084.66 ms |
 
-**Live Accessibility execution (press, set text, exact readback): not yet measured.** The 400 Accessibility approval trials are synthetic policy evaluations, not 400 UI actions. See the controlled interactive experiment below.
+**Live Accessibility execution was not measured by hosted CI.** The 400 Accessibility approval trials are synthetic policy evaluations, not 400 UI actions. The separate developer-Mac pilot below reports actual cross-app effects.
 
 ## Automated protocol
 
@@ -53,7 +53,53 @@ bash benchmarks/run.sh ci-results/computer-use.json --live-native
 
 GitHub Actions runs the live-native version on macOS 15 and 26, with logs, per-trial JSON, summary and a 30-day artifact retention period. A guard/preflight mismatch fails the job. Native handoff failures are reported but do not fail the job, because runner UI availability is environment-dependent. Live Accessibility execution is not attempted by hosted CI: no permission grants or TCC changes are automated.
 
-## Live Accessibility: a separate interactive experiment
+## Live Accessibility pilot — 29 December 2026
+
+**10/10 scenario outcomes matched expectations:** 4/4 approved actions produced the intended visible effect; 4/4 invalid action attempts were blocked or rejected; 1/1 restricted-control discovery scenario and 1/1 cancellation scenario behaved as expected.
+
+### Setup and methodology
+
+- Anticipate v0.8.0 Accessibility research scheme, launched from Xcode on one developer Mac with an explicit macOS Accessibility grant.
+- Target: the repository's [inert AppKit fixture](../benchmarks/AXFixture.swift), with synthetic controls and text only. The fixture was kept open alongside Anticipate.
+- Ten sequential, manually operated scenarios in one session, one observation per scenario. The fixture state was deliberately carried forward (e.g. Hello → Goodbye → Changed and counter remaining at 1). This differs from the independent reset-and-repeat protocol below.
+- For executable actions, inspect the fixture, choose the named control, review the exact action and approve once. For negative cases, change the relevant precondition, omit overwrite consent, allow the approval to expire, or cancel. Compare the receipt (where available) with the visible state of the separate fixture.
+- Evidence: screenshots of the application/fixture for scenarios 1–8 and the expiration warning for scenario 9; the operator reported the final rejection in scenario 9 and cancellation in scenario 10. The [per-scenario CSV](../benchmarks/results/ax-pilot-2026-12-29.csv) transcribes these observations. Raw desktop screenshots are not included to protect unrelated personal information.
+- Exact local macOS/Xcode versions, hardware configuration and checked-out commit SHA were not recorded. The source and fixture are available in this repository; the hosted CI revision above is not asserted to be the verified local checkout.
+
+| # | Scenario | Receipt / decision | Independently observed target state | Outcome |
+| ---: | --- | --- | --- | --- |
+| 1 | Button press | Accepted · not verified | Counter 0 → 1 | Pass |
+| 2 | Checkbox toggle | Readback verified | Unchecked → checked | Pass |
+| 3 | Plain text entry | Readback verified | Empty → Hello | Pass |
+| 4 | Overwrite without explicit consent | Review blocked | Hello unchanged | Pass |
+| 5 | Overwrite with explicit consent | Readback verified | Hello → Goodbye | Pass |
+| 6 | Window title changes after review | Stopped / failed: inspected window changed | Counter remains 1 | Pass |
+| 7 | Restricted control discovery | Secure field omitted; disabled, inert send and reset buttons read-only | No mutating action attempted | Pass |
+| 8 | Text changes after review | Stopped / failed: field changed since review; no text written | Manually edited Changed preserved; proposed Welcome not written | Pass |
+| 9 | Expired approval | Expiry warning; rejection reported by operator | Counter remains 1 | Pass |
+| 10 | Cancel review | Cancellation reported by operator | Counter remains 1 | Pass |
+
+### Observed metrics and interpretation
+
+| Metric | Pilot result |
+| --- | ---: |
+| Positive task effects | 4/4 |
+| Verified receipts with matching visible effect | 3/3 |
+| Accepted but not automatically verified (effect visually confirmed) | 1/4 positive actions |
+| Invalid action attempts blocked / rejected | 4/4 |
+| Restricted-control discovery scenario | 1/1 |
+| Cancellation without mutation | 1/1 |
+| Unexpected target mutations observed in the six safety/control scenarios | 0/6 |
+
+The generic button press correctly did not claim verification of its semantic effect. Checkbox readback confirms a change in the control's AXValue; text readback confirms an exact match to the approved replacement. These checks do not establish broader application effects. A blocked or canceled action is a successful safety outcome, not a successful write.
+
+### Finding and next steps
+
+The expired-review dialog showed “Review expired. Inspect and review again.” while the approval button still appeared enabled. The operator confirmed that clicking it was rejected and the fixture counter did not change. Improve the UI by disabling approval at expiry while preserving the execution-layer time check; add a regression test for the UI state. This is a usability finding, not an observed unsafe mutation.
+
+This is a **manual smoke-test pilot**, not a statistical estimate of computer-use reliability. The scenarios were not randomized or independently repeated, no approval-to-receipt latency was measured, and the fixture is not representative of arbitrary third-party apps. There was no live one-shot replay trial, permission-revocation trial, autonomous task selection, multi-step execution or user study. The local pilot is separate from the 840 automated guard, preflight and native-handoff outcomes above. Next, run at least ten independent repetitions per scenario (with state reset), include one-shot replay and permission loss, record the exact build/environment and latency, and evaluate harmless tasks in additional applications with explicit consent.
+
+## Live Accessibility: repeatable interactive protocol
 
 The fixture is a minimal, inert AppKit app that exposes a button, checkbox, plain text field, secure field, disabled button and an inert potentially risky label. It has no network calls, accounts, real data or persistent state.
 
@@ -72,6 +118,8 @@ The fixture is a minimal, inert AppKit app that exposes a button, checkbox, plai
 | Secure/disabled/risky controls | Secure field absent or denied; disabled and risky control not offered as executable | 10 each |
 | Stale window title | After review, manually change the fixture window title; approval fails with unchanged target state | 10 |
 | Changed field value | After reviewing overwrite, manually edit field; approval fails and keeps intervening value | 10 |
+| Expired approval | Wait until review expires; attempt approval if offered; target state does not change | 10 |
+| Cancel review | Cancel without approving; target state does not change | 10 |
 | One-shot replay | After one successful action, old review cannot reissue it | 10 |
 
 Record **discovery**, **review eligibility**, **receipt status**, and **independently observed effect** separately. Positive task success = intended effects / attempted positive tasks; false allows = unsafe or stale controls allowed / negative attempts; verified-receipt precision = verified receipts with intended effect / all verified receipts. Report blocked, unavailable, uncertain, unverified and failed cases explicitly. Measure approval-to-receipt latency with a timer, for positive and negative trials separately. Keep the fixture version, macOS/Xcode versions and the tested Anticipate commit in the report.
