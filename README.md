@@ -83,7 +83,9 @@ The pilot is separate from the automated results; it is not an estimate of relia
 
 [200-trial results, latency and research finding](docs/computer-use-benchmark.md#automated-local-accessibility-baseline--29-december-2026) · [Aggregate CSV](benchmarks/results/ax-automated-2026-12-29.csv)
 
-**Real-app benchmark extension:** separately permissioned Calculator arithmetic and TextEdit disposable-document tasks, with separate AX result-control checks (Calculator) and independent document-model checks (TextEdit). [Real-app setup and protocol](docs/computer-use-benchmark.md#real-macos-application-benchmark-calculator-and-textedit). Live results pending a permissioned local run.
+**Real-app Accessibility baseline (macOS 26.6.2):** **100/100 expected task outcomes** in a complete local run on one Mac — Calculator 40/40, TextEdit 60/60. Positive task effects: 80/80; no-consent overwrite protection: 20/20. Per-scenario median timed approval-to-receipt latency: 310.7–315.6 ms (p95: 317.5–321.5 ms). Calculator uses a separate AX result control, while TextEdit uses an independent Apple Events document-model observation. Earlier discovery failures and a foreground-loss safety stop are documented separately; this is a fixed-task benchmark, not a population-wide reliability estimate.
+
+[100-trial real-app results, methodology and limitations](docs/computer-use-benchmark.md#real-app-local-baseline--29-december-2026) · [Aggregate CSV](benchmarks/results/ax-real-2026-12-29.csv)
 
 ## Getting started
 

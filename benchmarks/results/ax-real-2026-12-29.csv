@@ -1,0 +1,6 @@
+date,revision,os,build,app,scenario,planned,attempted,matched,task_steps,median_step_ms,p95_step_ms,verification
+2026-12-29,f302eee263dcc190f5d713a184a9917b52b6ee24,26.6.2,25G83,Calculator,addition,20,20,20,80,315.6,321.5,separate_AX_display
+2026-12-29,f302eee263dcc190f5d713a184a9917b52b6ee24,26.6.2,25G83,Calculator,digit,20,20,20,20,315.1,321.1,separate_AX_display
+2026-12-29,f302eee263dcc190f5d713a184a9917b52b6ee24,26.6.2,25G83,TextEdit,denyOverwrite,20,20,20,20,,,Apple_Events_document_model
+2026-12-29,f302eee263dcc190f5d713a184a9917b52b6ee24,26.6.2,25G83,TextEdit,emptyText,20,20,20,20,313.7,319.4,Apple_Events_document_model
+2026-12-29,f302eee263dcc190f5d713a184a9917b52b6ee24,26.6.2,25G83,TextEdit,overwrite,20,20,20,20,310.7,317.5,Apple_Events_document_model
