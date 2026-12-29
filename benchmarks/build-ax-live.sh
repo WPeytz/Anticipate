@@ -20,7 +20,11 @@ build_app() {
 <key>LSUIElement</key><$agent/>
 </dict></plist>
 PLIST
+  # Local builds in Desktop/iCloud folders can inherit Finder/resource-fork metadata.
+  # Clear attributes only on the newly generated benchmark bundle before signing.
+  xattr -cr "$app"
   codesign --force --sign - "$app"
+  codesign --verify --strict "$app"
 }
 build_app "AX AppKit Target" AXTarget com.example.AnticipateAXBenchAppKit false benchmarks/AXAutomatedFixture.swift
 build_app "AX SwiftUI Target" AXTarget com.example.AnticipateAXBenchSwiftUI false -D SWIFTUI_FIXTURE benchmarks/AXAutomatedFixture.swift
