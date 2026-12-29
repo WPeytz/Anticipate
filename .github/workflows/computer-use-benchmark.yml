@@ -57,6 +57,8 @@ jobs:
           bash benchmarks/run.sh ci-results/computer-use.json --live-native | tee ci-results/computer-use.log
       - name: Compile the interactive Accessibility fixture
         run: bash benchmarks/build-ax-fixture.sh
+      - name: Compile local live Accessibility benchmark and both targets (no AX execution)
+        run: bash benchmarks/build-ax-live.sh
       - name: Publish summary
         if: always()
         run: |

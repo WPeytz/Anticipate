@@ -77,6 +77,8 @@ These are repeated fixed cases, not a population-wide reliability estimate. Nati
 
 The pilot is separate from the automated results; it is not an estimate of reliability across applications. No live AX latency was measured.
 
+**Local automated Accessibility runner:** two disposable native target apps (AppKit and SwiftUI), 10 scenarios each, explicit batch authorization, independent fixture-state verification, and per-trial JSON reports. Run a smoke test with `bash benchmarks/build-ax-live.sh`, grant the separate runner Accessibility permission intentionally, then `bash benchmarks/run-ax-live.sh 1 all`. See the [complete local runner instructions](docs/computer-use-benchmark.md#automated-interactive-benchmark-local-mac). Hosted CI builds the runner; live results are pending a permissioned Mac.
+
 ## Getting started
 
 Requirements: macOS 13+ and Xcode 15+ for the baseline. Optional on-device model interpretation requires Xcode 26+, macOS 26+ and an available compatible system model.
