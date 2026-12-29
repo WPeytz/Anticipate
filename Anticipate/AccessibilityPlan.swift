@@ -123,6 +123,19 @@ enum AXControlSafety {
         return !id.isEmpty && !blocked.contains { id.contains($0) }
     }
 
+    /// TextEdit exposes its document text area through a stable AXIdentifier
+    /// but may omit its user-facing AXTitle/AXDescription/placeholder.
+    /// This deliberately does not generalize to other apps or control roles.
+    static func textEditIdentifierLabel(bundleID: String, role: String, subrole: String, identifier: String) -> String? {
+        guard normalized(bundleID) == "com.apple.textedit", role == "AXTextArea",
+              !isSensitive(role), !isSensitive(subrole), !isSensitive(identifier),
+              !identifier.isEmpty, identifier.count <= 100,
+              identifier.trimmingCharacters(in: .whitespacesAndNewlines) == identifier else { return nil }
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "._:- "))
+        guard identifier.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return nil }
+        return "TextEdit text area (identifier: \(identifier))"
+    }
+
     static func permits(operation: AXControlOperation, role: String, subrole: String, label: String) -> Bool {
         let clean = label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, clean.count <= 160,
