@@ -176,7 +176,7 @@ private struct AXRealAppsBenchmark {
         let choices = snapshot.controls.filter { selector($0) && $0.operations.contains(operation) }
         guard choices.count == 1, let control = choices.first else {
             let metadata = snapshot.controls.prefix(12).map { control in
-                "\(control.role) enabled=\(control.enabled) operations=\(control.operations.map(\\.rawValue).joined(separator: ","))"
+                "\(control.role) enabled=\(control.enabled) operations=\(control.operations.map { $0.rawValue }.joined(separator: ","))"
             }.joined(separator: "; ")
             throw Failure(message: "Expected unique supported named control unavailable or ambiguous. No fallback. Production inspection: \(snapshot.controls.count) controls, \(choices.count) eligible matches, truncated: \(snapshot.truncated). \(metadata)")
         }
