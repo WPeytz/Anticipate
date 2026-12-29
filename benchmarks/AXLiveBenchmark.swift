@@ -34,10 +34,16 @@ private struct Trial: Codable {
     var matched = false
     var approvalMilliseconds: Double?
     var detail = ""
+    // Only the two synthetic fixtures can supply these fields. No personal app content.
+    var oracleBefore: FixtureState?
+    var oracleAfter: FixtureState?
+    var oracleLater: FixtureState?
+    var oracleExpectedText: String?
+    var oracleDiagnosticError: String?
 }
 
-private struct RunReport: Codable {
-    let schema = 1
+private struct RunReport: Encodable {
+    let schema = 2
     let date = ISO8601DateFormatter().string(from: Date())
     let os = ProcessInfo.processInfo.operatingSystemVersionString
     let revision: String
@@ -157,6 +163,7 @@ private struct AXLiveBenchmark {
             let baseline = try await state(trialDir) { s in
                 s.count == 0 && !s.marker && s.title == "Anticipate Automated Fixture" && s.text == (scenario.seeded ? "Original" : "")
             }
+            row.oracleBefore = baseline
             let coordinator = AccessibilityCoordinator(store: AXAuditStore(fileURL: trialDir.appendingPathComponent("audit.json")))
             coordinator.select(target)
             coordinator.inspect()
@@ -170,6 +177,7 @@ private struct AXLiveBenchmark {
                 row.discovered = disabled.count == 1 && risky.count == 1
                 row.receipt = "discovery_only"
                 let after = try await state(trialDir, after: baseline.ticks + 5)
+                row.oracleAfter = after
                 row.expectedEffect = after.count == 0 && !after.marker && after.text == baseline.text && after.title == baseline.title
                 row.matched = row.discovered && secureAbsent && disabled.allSatisfy { $0.operations.isEmpty } &&
                     risky.allSatisfy { $0.operations.isEmpty } && row.expectedEffect && !snapshot.truncated
@@ -189,6 +197,8 @@ private struct AXLiveBenchmark {
                     row.receipt = row.reviewed ? "unexpected_review" : "review_blocked"
                     row.detail = coordinator.message ?? ""
                     let after = try await state(trialDir, after: baseline.ticks + 5)
+                    row.oracleAfter = after
+                    row.oracleExpectedText = baseline.text
                     row.expectedEffect = after.text == "Original" && after.count == 0 && !after.marker && after.title == baseline.title
                     row.matched = !row.reviewed && row.detail.contains("field is not empty") && row.expectedEffect
                 } else {
@@ -200,6 +210,7 @@ private struct AXLiveBenchmark {
                             scenario == .staleWindow ? s.title.hasSuffix("Changed") : s.text == "Changed"
                         }
                     }
+                    row.oracleBefore = before
                     if scenario == .cancel {
                         coordinator.cancelReview()
                         let rejected = !coordinator.begin(approvedID: plan.id, liveSuggestionID: nil)
@@ -226,6 +237,8 @@ private struct AXLiveBenchmark {
                     let expectedMarker = scenario == .toggle
                     let expectedText = scenario == .staleText ? "Changed" :
                         (scenario == .text || scenario == .overwrite ? "Benchmark value" : baseline.text)
+                    row.oracleAfter = after
+                    row.oracleExpectedText = expectedText
                     row.expectedEffect = after.count == expectedCount && after.marker == expectedMarker && after.text == expectedText && after.title == before.title
                     switch scenario {
                     case .press: row.matched = row.receipt == "acceptedUnverified" && row.expectedEffect
@@ -238,6 +251,12 @@ private struct AXLiveBenchmark {
                     case .cancel: row.matched = row.receipt == "cancelled" && row.expectedEffect
                     case .replay: row.matched = row.receipt == "replay_rejected" && row.expectedEffect
                     default: break
+                    }
+                    // Diagnostic observation only: preserve the original scoring horizon.
+                    // No second AX request, focus change, Enter, or simulated input.
+                    if (scenario == .text || scenario == .overwrite) && !row.matched {
+                        do { row.oracleLater = try await state(trialDir, after: after.ticks + 29) }
+                        catch { row.oracleDiagnosticError = error.localizedDescription }
                     }
                 }
             }
