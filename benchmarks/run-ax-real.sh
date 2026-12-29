@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 runner="$PWD/.build-benchmark/Anticipate Real App Benchmark.app"
 [[ -d "$runner" ]] || { echo "Build first: bash benchmarks/build-ax-real.sh" >&2; exit 1; }
 case "${1:-}" in
-  --request-accessibility|--request-screen)
+  --request-accessibility)
     open -n "$runner" --args "$1"
     echo "Review the macOS permission prompt or add only this app in System Settings."
     exit 0 ;;
@@ -19,7 +19,7 @@ case "$scope" in all|Calculator|TextEdit) ;; *) echo "Use all, Calculator, or Te
 echo "Quit the selected apps yourself before starting; no existing app will be attached to."
 echo "Calculator: fresh basic-mode scratch calculations, including clearing restored display, may create history."
 echo "TextEdit: new generated .txt documents only, discarded without saving; recent-file metadata may remain."
-echo "Calculator verification uses its window only (local OCR, no stored image); TextEdit requests read-only document-state access plus safe discard via Automation."
+echo "Calculator verification reads a separate AX display element (no screen capture); TextEdit requests document-state access plus safe discard via Automation."
 echo "Do not interact with target apps while the runner is executing."
 read -r -p "Type RUN to approve this bounded real-app batch: " answer
 [[ "$answer" == RUN ]] || { echo "Cancelled."; exit 1; }
