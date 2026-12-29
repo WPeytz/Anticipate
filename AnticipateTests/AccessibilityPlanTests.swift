@@ -113,6 +113,26 @@ final class AccessibilityPlanTests: XCTestCase {
         XCTAssertTrue(eligible(true, unavailable: false, displayed: label))
     }
 
+    func testToolbarScopeDoesNotExpandActionPolicy() {
+        let calendar = AXApplicationTarget(pid: 123, bundleID: "com.apple.iCal", name: "Calendar",
+                                           launchDate: target.launchDate, bundlePath: "/System/Applications/Calendar.app")
+        let week = control(role: "AXRadioButton", label: "Week")
+        let snapshot = AXInspectionSnapshot(id: UUID(), application: calendar, windowTitle: "Test",
+                                             controls: [week], inspectedAt: now, truncated: false, toolbarOnly: true)
+        let reviewed = AXReviewedPlan(snapshot: snapshot, control: week, operation: .press, replacement: nil,
+                                      previousCharacterCount: nil, linkedSuggestionID: nil, now: now)
+        XCTAssertTrue(reviewed.toolbarOnly)
+        XCTAssertNil(validate(reviewed, app: calendar))
+        XCTAssertFalse(plan().toolbarOnly)
+        XCTAssertFalse(AXControlSafety.toolbarScopeAllowed(bundleID: "com.apple.finder"))
+        XCTAssertFalse(AXControlSafety.toolbarScopeAllowed(bundleID: "com.example.Editor"))
+        XCTAssertFalse(AXControlSafety.permits(operation: .press, role: "AXRadioButton", subrole: "", label: "Format"))
+        let field = control(role: "AXTextField", label: "Search", operation: .replaceText)
+        let write = AXReviewedPlan(snapshot: snapshot, control: field, operation: .replaceText,
+                                   replacement: "Synthetic", previousCharacterCount: 0, linkedSuggestionID: nil, now: now)
+        XCTAssertNotNil(validate(write, app: calendar))
+    }
+
     func testRestrictedApplicationFilter() {
         XCTAssertFalse(AXControlSafety.appAllowed(bundleID: "com.apple.systempreferences"))
         XCTAssertFalse(AXControlSafety.appAllowed(bundleID: "com.apple.Terminal"))
