@@ -1,2 +1,91 @@
 # Anticipate
-Native macOS research prototype for proactive AI, context-aware suggestions, and user-approved computer use.
+
+**Exploring a more proactive, human-centered computer.**
+
+Anticipate is a native macOS research prototype that uses context to suggest useful next steps, while leaving decisions and actions with the person using the computer.
+
+It explores a central question in human–AI interaction: **when should an intelligent interface intervene, and how can it act without taking control away from the user?**
+
+![Anticipate app icon](Anticipate/Assets.xcassets/AppIcon.appiconset/icon-128@2x.png)
+
+**Version 0.8.0** · Swift / SwiftUI · macOS · Research prototype
+
+## What it does
+
+- **Context awareness:** observes application transitions and, with permission, upcoming calendar events.
+- **Contextual memory:** recalls user-authored notes relevant to the current app or event.
+- **Proactive suggestions:** ranks intent hypotheses and decides whether to offer assistance using configurable intervention policies.
+- **On-device interpretation:** optionally uses Apple's Foundation Models framework for advisory interpretation on supported Macs. A deterministic baseline works without it.
+- **Approved computer use:** reviews typed, bounded native actions before execution, and records the outcome.
+- **Accessibility research:** a separate unsandboxed research target supports explicitly approved, single-control UI actions.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A["App activity · NSWorkspace"] --> C["Context and memory"]
+    B["Opt-in calendar · EventKit"] --> C
+    N["User-authored notes"] --> C
+    C --> I["Intent hypotheses"]
+    I --> M["Optional on-device interpretation"]
+    I --> P["Intervention policy"]
+    P --> S["Proactive suggestion"]
+    S --> R{"Explicit user approval"}
+    R -->|Approved| X["Native action executor"]
+    R -->|Separate research target| Y["Bounded Accessibility action"]
+    R -->|Dismiss or snooze| F["Feedback"]
+    X --> Q["Execution receipt and audit"]
+    Y --> Q
+    F --> P
+```
+
+The optional model is advisory; it cannot directly choose or execute actions. The Accessibility flow requires separate inspection, control selection and one-time approval. An accepted suggestion and a successful execution are distinct outcomes.
+
+## Research and evaluation
+
+The **Policy Lab** compares four intervention policies using the same 20 synthetic, manually labeled opportunities. The expected fixture results below illustrate the trade-off between useful assistance and unwanted interruption; they are not results from a user study.
+
+| Policy | Helpful shown | Unwanted shown | Helpful missed | Illustrative utility |
+|---|---:|---:|---:|---:|
+| Eager | 9 | 8 | 0 | 1.0 |
+| Balanced | 8 | 5 | 1 | 2.5 |
+| Conservative | 3 | 0 | 6 | 0.0 |
+| Adaptive | 8 | 4 | 1 | 3.5 |
+
+Utility is defined as helpful shown − unwanted shown − 0.5 × helpful missed. The weights and synthetic labels are illustrative, not empirically validated. Live feedback is tracked separately.
+
+The source includes **64 XCTest methods** covering storage, context, memory, intent, policy, approvals and audit behavior. Native build, test and Accessibility behavior still require verification on a Mac; no native test pass is claimed.
+
+## Getting started
+
+Requirements: macOS 13+ and Xcode 15+ for the baseline. Optional on-device model interpretation requires Xcode 26+, macOS 26+ and an available compatible system model.
+
+```bash
+git clone https://github.com/WPeytz/Anticipate.git
+cd Anticipate
+open Anticipate.xcodeproj
+```
+
+Choose the **Anticipate** scheme and **My Mac**, then press Cmd+R. The default application is sandboxed. No backend, API keys or external packages are required.
+
+To run the tests:
+
+```bash
+xcodebuild -project Anticipate.xcodeproj -scheme Anticipate -destination 'platform=macOS' -derivedDataPath .build test
+```
+
+For cross-app UI experimentation, use the separate **Anticipate Accessibility** scheme. It is intentionally unsandboxed and requires an explicit macOS Accessibility grant. See the [technical guide](docs/technical-guide.md) before using it.
+
+## Privacy and control
+
+Anticipate is designed around local storage, opt-in context sources and explicit approval of actions. It does not record screens or keystrokes or transmit the inspected UI to a model. Local logs and notes are not separately encrypted.
+
+Accessibility is a powerful operating-system permission; the prototype's conservative label filters cannot guarantee that a control is harmless. It executes only one reviewed UI mutation at a time, with stale-target checks and an audit receipt; ordinary button presses may be accepted but not semantically verified. There is no automatic retry or rollback. Use harmless research tasks only.
+
+## Next steps
+
+- Verify both native targets and the XCTest suite on macOS.
+- Benchmark Accessibility coverage, stale-target rejection and readback reliability on harmless tasks.
+- Evaluate intervention precision and interruption cost with consented user-study data.
+
+[Detailed implementation, setup, and validation guide](docs/technical-guide.md) · [William Peytz — portfolio and writing](https://www.williampeytz.com/)

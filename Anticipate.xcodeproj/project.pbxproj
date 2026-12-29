@@ -1,0 +1,1188 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		000000000000000000000001 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "AnticipateApp.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000002 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "DashboardView.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000003 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "ActivityMonitor.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000004 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "ContextEvent.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000005 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "ContextStore.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000006 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "CalendarContext.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000007 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "CalendarMonitor.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000008 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "CalendarContextView.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000009 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "MemoryContext.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000000A = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "MemoryStore.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000000B = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "MemoryNotebook.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000000C = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "MemoryDashboardView.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000000D = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "IntentEngine.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000000E = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "InterventionPolicy.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000000F = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "InterventionStore.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000010 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "PolicyLab.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000011 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "OnDeviceIntentModel.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000012 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "IntelligenceCoordinator.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000013 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "IntelligenceView.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000014 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "PolicyLabView.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000015 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "ComputerActionPlan.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000016 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "ActionAuditStore.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000017 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "NativeComputerExecutor.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000018 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "ComputerUseCoordinator.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000019 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "ComputerUseView.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000001A = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "AccessibilityPlan.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000001B = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "AccessibilityWorker.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000001C = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "AccessibilityCoordinator.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000001D = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "AccessibilityStudioView.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000001E = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "AnticipateStorage.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000001F = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "text.plist.entitlements";
+			path = "Anticipate.entitlements";
+			sourceTree = "<group>";
+		};
+		000000000000000000000020 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "text.plist.entitlements";
+			path = "AnticipateAX.entitlements";
+			sourceTree = "<group>";
+		};
+		000000000000000000000021 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "folder.assetcatalog";
+			path = "Assets.xcassets";
+			sourceTree = "<group>";
+		};
+		000000000000000000000022 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "ContextStoreTests.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000023 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "CalendarContextTests.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000024 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "MemoryContextTests.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000025 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "MemoryStoreTests.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000026 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "IntentEngineTests.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000027 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "InterventionPolicyTests.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000028 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "InterventionStoreTests.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000029 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "ComputerActionPlanTests.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000002A = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "ActionAuditStoreTests.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000002B = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "AccessibilityPlanTests.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000002C = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "AccessibilityAuditTests.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000002D = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "text.plist.xml";
+			path = "Info.plist";
+			sourceTree = "<group>";
+		};
+		00000000000000000000002E = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "net.daringfireball.markdown";
+			path = "README.md";
+			sourceTree = "<group>";
+		};
+		00000000000000000000002F = {
+			isa = "PBXFileReference";
+			explicitFileType = "wrapper.application";
+			includeInIndex = 0;
+			path = "Anticipate.app";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+		};
+		000000000000000000000030 = {
+			isa = "PBXFileReference";
+			explicitFileType = "wrapper.application";
+			includeInIndex = 0;
+			path = "Anticipate Accessibility.app";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+		};
+		000000000000000000000031 = {
+			isa = "PBXFileReference";
+			explicitFileType = "wrapper.cfbundle";
+			includeInIndex = 0;
+			path = "AnticipateTests.xctest";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+		};
+		000000000000000000000032 = {
+			isa = "PBXGroup";
+			children = (
+				"000000000000000000000001",
+				"000000000000000000000002",
+				"000000000000000000000003",
+				"000000000000000000000004",
+				"000000000000000000000005",
+				"000000000000000000000006",
+				"000000000000000000000007",
+				"000000000000000000000008",
+				"000000000000000000000009",
+				"00000000000000000000000A",
+				"00000000000000000000000B",
+				"00000000000000000000000C",
+				"00000000000000000000000D",
+				"00000000000000000000000E",
+				"00000000000000000000000F",
+				"000000000000000000000010",
+				"000000000000000000000011",
+				"000000000000000000000012",
+				"000000000000000000000013",
+				"000000000000000000000014",
+				"000000000000000000000015",
+				"000000000000000000000016",
+				"000000000000000000000017",
+				"000000000000000000000018",
+				"000000000000000000000019",
+				"00000000000000000000001A",
+				"00000000000000000000001B",
+				"00000000000000000000001C",
+				"00000000000000000000001D",
+				"00000000000000000000001E",
+				"00000000000000000000001F",
+				"000000000000000000000020",
+				"000000000000000000000021",
+				"00000000000000000000002D",
+			);
+			path = "Anticipate";
+			sourceTree = "<group>";
+		};
+		000000000000000000000033 = {
+			isa = "PBXGroup";
+			children = (
+				"000000000000000000000022",
+				"000000000000000000000023",
+				"000000000000000000000024",
+				"000000000000000000000025",
+				"000000000000000000000026",
+				"000000000000000000000027",
+				"000000000000000000000028",
+				"000000000000000000000029",
+				"00000000000000000000002A",
+				"00000000000000000000002B",
+				"00000000000000000000002C",
+			);
+			path = "AnticipateTests";
+			sourceTree = "<group>";
+		};
+		000000000000000000000034 = {
+			isa = "PBXGroup";
+			children = (
+				"00000000000000000000002F",
+				"000000000000000000000030",
+				"000000000000000000000031",
+			);
+			name = "Products";
+			sourceTree = "<group>";
+		};
+		000000000000000000000035 = {
+			isa = "PBXGroup";
+			children = (
+				"000000000000000000000032",
+				"000000000000000000000033",
+				"00000000000000000000002E",
+				"000000000000000000000034",
+			);
+			sourceTree = "<group>";
+		};
+		000000000000000000000036 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000001";
+		};
+		000000000000000000000037 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000002";
+		};
+		000000000000000000000038 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000003";
+		};
+		000000000000000000000039 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000004";
+		};
+		00000000000000000000003A = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000005";
+		};
+		00000000000000000000003B = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000006";
+		};
+		00000000000000000000003C = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000007";
+		};
+		00000000000000000000003D = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000008";
+		};
+		00000000000000000000003E = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000009";
+		};
+		00000000000000000000003F = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000A";
+		};
+		000000000000000000000040 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000B";
+		};
+		000000000000000000000041 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000C";
+		};
+		000000000000000000000042 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000D";
+		};
+		000000000000000000000043 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000E";
+		};
+		000000000000000000000044 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000F";
+		};
+		000000000000000000000045 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000010";
+		};
+		000000000000000000000046 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000011";
+		};
+		000000000000000000000047 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000012";
+		};
+		000000000000000000000048 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000013";
+		};
+		000000000000000000000049 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000014";
+		};
+		00000000000000000000004A = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000015";
+		};
+		00000000000000000000004B = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000016";
+		};
+		00000000000000000000004C = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000017";
+		};
+		00000000000000000000004D = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000018";
+		};
+		00000000000000000000004E = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000019";
+		};
+		00000000000000000000004F = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000001A";
+		};
+		000000000000000000000050 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000001B";
+		};
+		000000000000000000000051 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000001C";
+		};
+		000000000000000000000052 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000001D";
+		};
+		000000000000000000000053 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000001E";
+		};
+		000000000000000000000054 = {
+			isa = "PBXSourcesBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+				"000000000000000000000036",
+				"000000000000000000000037",
+				"000000000000000000000038",
+				"000000000000000000000039",
+				"00000000000000000000003A",
+				"00000000000000000000003B",
+				"00000000000000000000003C",
+				"00000000000000000000003D",
+				"00000000000000000000003E",
+				"00000000000000000000003F",
+				"000000000000000000000040",
+				"000000000000000000000041",
+				"000000000000000000000042",
+				"000000000000000000000043",
+				"000000000000000000000044",
+				"000000000000000000000045",
+				"000000000000000000000046",
+				"000000000000000000000047",
+				"000000000000000000000048",
+				"000000000000000000000049",
+				"00000000000000000000004A",
+				"00000000000000000000004B",
+				"00000000000000000000004C",
+				"00000000000000000000004D",
+				"00000000000000000000004E",
+				"00000000000000000000004F",
+				"000000000000000000000050",
+				"000000000000000000000051",
+				"000000000000000000000052",
+				"000000000000000000000053",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000055 = {
+			isa = "PBXFrameworksBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000056 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000021";
+		};
+		000000000000000000000057 = {
+			isa = "PBXResourcesBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+				"000000000000000000000056",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000058 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000001";
+		};
+		000000000000000000000059 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000002";
+		};
+		00000000000000000000005A = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000003";
+		};
+		00000000000000000000005B = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000004";
+		};
+		00000000000000000000005C = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000005";
+		};
+		00000000000000000000005D = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000006";
+		};
+		00000000000000000000005E = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000007";
+		};
+		00000000000000000000005F = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000008";
+		};
+		000000000000000000000060 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000009";
+		};
+		000000000000000000000061 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000A";
+		};
+		000000000000000000000062 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000B";
+		};
+		000000000000000000000063 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000C";
+		};
+		000000000000000000000064 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000D";
+		};
+		000000000000000000000065 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000E";
+		};
+		000000000000000000000066 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000F";
+		};
+		000000000000000000000067 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000010";
+		};
+		000000000000000000000068 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000011";
+		};
+		000000000000000000000069 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000012";
+		};
+		00000000000000000000006A = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000013";
+		};
+		00000000000000000000006B = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000014";
+		};
+		00000000000000000000006C = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000015";
+		};
+		00000000000000000000006D = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000016";
+		};
+		00000000000000000000006E = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000017";
+		};
+		00000000000000000000006F = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000018";
+		};
+		000000000000000000000070 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000019";
+		};
+		000000000000000000000071 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000001A";
+		};
+		000000000000000000000072 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000001B";
+		};
+		000000000000000000000073 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000001C";
+		};
+		000000000000000000000074 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000001D";
+		};
+		000000000000000000000075 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000001E";
+		};
+		000000000000000000000076 = {
+			isa = "PBXSourcesBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+				"000000000000000000000058",
+				"000000000000000000000059",
+				"00000000000000000000005A",
+				"00000000000000000000005B",
+				"00000000000000000000005C",
+				"00000000000000000000005D",
+				"00000000000000000000005E",
+				"00000000000000000000005F",
+				"000000000000000000000060",
+				"000000000000000000000061",
+				"000000000000000000000062",
+				"000000000000000000000063",
+				"000000000000000000000064",
+				"000000000000000000000065",
+				"000000000000000000000066",
+				"000000000000000000000067",
+				"000000000000000000000068",
+				"000000000000000000000069",
+				"00000000000000000000006A",
+				"00000000000000000000006B",
+				"00000000000000000000006C",
+				"00000000000000000000006D",
+				"00000000000000000000006E",
+				"00000000000000000000006F",
+				"000000000000000000000070",
+				"000000000000000000000071",
+				"000000000000000000000072",
+				"000000000000000000000073",
+				"000000000000000000000074",
+				"000000000000000000000075",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000077 = {
+			isa = "PBXFrameworksBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000078 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000021";
+		};
+		000000000000000000000079 = {
+			isa = "PBXResourcesBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+				"000000000000000000000078",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00000000000000000000007A = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000004";
+		};
+		00000000000000000000007B = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000005";
+		};
+		00000000000000000000007C = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000006";
+		};
+		00000000000000000000007D = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000009";
+		};
+		00000000000000000000007E = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000A";
+		};
+		00000000000000000000007F = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000D";
+		};
+		000000000000000000000080 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000E";
+		};
+		000000000000000000000081 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000000F";
+		};
+		000000000000000000000082 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000010";
+		};
+		000000000000000000000083 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000015";
+		};
+		000000000000000000000084 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000016";
+		};
+		000000000000000000000085 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000001A";
+		};
+		000000000000000000000086 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000001E";
+		};
+		000000000000000000000087 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000022";
+		};
+		000000000000000000000088 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000023";
+		};
+		000000000000000000000089 = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000024";
+		};
+		00000000000000000000008A = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000025";
+		};
+		00000000000000000000008B = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000026";
+		};
+		00000000000000000000008C = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000027";
+		};
+		00000000000000000000008D = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000028";
+		};
+		00000000000000000000008E = {
+			isa = "PBXBuildFile";
+			fileRef = "000000000000000000000029";
+		};
+		00000000000000000000008F = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000002A";
+		};
+		000000000000000000000090 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000002B";
+		};
+		000000000000000000000091 = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000002C";
+		};
+		000000000000000000000092 = {
+			isa = "PBXSourcesBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+				"00000000000000000000007A",
+				"00000000000000000000007B",
+				"00000000000000000000007C",
+				"00000000000000000000007D",
+				"00000000000000000000007E",
+				"00000000000000000000007F",
+				"000000000000000000000080",
+				"000000000000000000000081",
+				"000000000000000000000082",
+				"000000000000000000000083",
+				"000000000000000000000084",
+				"000000000000000000000085",
+				"000000000000000000000086",
+				"000000000000000000000087",
+				"000000000000000000000088",
+				"000000000000000000000089",
+				"00000000000000000000008A",
+				"00000000000000000000008B",
+				"00000000000000000000008C",
+				"00000000000000000000008D",
+				"00000000000000000000008E",
+				"00000000000000000000008F",
+				"000000000000000000000090",
+				"000000000000000000000091",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000093 = {
+			isa = "PBXFrameworksBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000094 = {
+			isa = "PBXResourcesBuildPhase";
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000095 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = "NO";
+				CLANG_ENABLE_MODULES = "YES";
+				CLANG_ENABLE_OBJC_ARC = "YES";
+				MACOSX_DEPLOYMENT_TARGET = "13.0";
+				SDKROOT = "macosx";
+				SWIFT_VERSION = "5.0";
+				SWIFT_STRICT_CONCURRENCY = "minimal";
+				GCC_C_LANGUAGE_STANDARD = "gnu17";
+				DEBUG_INFORMATION_FORMAT = "dwarf";
+				ENABLE_TESTABILITY = "YES";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				ONLY_ACTIVE_ARCH = "YES";
+			};
+			name = "Debug";
+		};
+		000000000000000000000096 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = "NO";
+				CLANG_ENABLE_MODULES = "YES";
+				CLANG_ENABLE_OBJC_ARC = "YES";
+				MACOSX_DEPLOYMENT_TARGET = "13.0";
+				SDKROOT = "macosx";
+				SWIFT_VERSION = "5.0";
+				SWIFT_STRICT_CONCURRENCY = "minimal";
+				GCC_C_LANGUAGE_STANDARD = "gnu17";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = "wholemodule";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = "Release";
+		};
+		000000000000000000000097 = {
+			isa = "XCConfigurationList";
+			buildConfigurations = (
+				"000000000000000000000095",
+				"000000000000000000000096",
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		000000000000000000000098 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_ENTITLEMENTS = "Anticipate/Anticipate.entitlements";
+				CODE_SIGN_STYLE = "Automatic";
+				CODE_SIGN_IDENTITY = "-";
+				ENABLE_APP_SANDBOX = "YES";
+				ENABLE_USER_SELECTED_FILES = "readonly";
+				ENABLE_RESOURCE_ACCESS_CALENDARS = "YES";
+				INFOPLIST_FILE = "Anticipate/Info.plist";
+				ENABLE_HARDENED_RUNTIME = "YES";
+				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_CFBundleDisplayName = "Anticipate";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.williampeytz.Anticipate";
+				MARKETING_VERSION = "0.8.0";
+				CURRENT_PROJECT_VERSION = "8";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SWIFT_EMIT_LOC_STRINGS = "YES";
+			};
+			name = "Debug";
+		};
+		000000000000000000000099 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_ENTITLEMENTS = "Anticipate/Anticipate.entitlements";
+				CODE_SIGN_STYLE = "Automatic";
+				CODE_SIGN_IDENTITY = "-";
+				ENABLE_APP_SANDBOX = "YES";
+				ENABLE_USER_SELECTED_FILES = "readonly";
+				ENABLE_RESOURCE_ACCESS_CALENDARS = "YES";
+				INFOPLIST_FILE = "Anticipate/Info.plist";
+				ENABLE_HARDENED_RUNTIME = "YES";
+				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_CFBundleDisplayName = "Anticipate";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.williampeytz.Anticipate";
+				MARKETING_VERSION = "0.8.0";
+				CURRENT_PROJECT_VERSION = "8";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SWIFT_EMIT_LOC_STRINGS = "YES";
+			};
+			name = "Release";
+		};
+		00000000000000000000009A = {
+			isa = "XCConfigurationList";
+			buildConfigurations = (
+				"000000000000000000000098",
+				"000000000000000000000099",
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		00000000000000000000009B = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_ENTITLEMENTS = "Anticipate/AnticipateAX.entitlements";
+				CODE_SIGN_STYLE = "Automatic";
+				CODE_SIGN_IDENTITY = "-";
+				ENABLE_APP_SANDBOX = "NO";
+				ENABLE_RESOURCE_ACCESS_CALENDARS = "YES";
+				INFOPLIST_FILE = "Anticipate/Info.plist";
+				ENABLE_HARDENED_RUNTIME = "YES";
+				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_CFBundleDisplayName = "Anticipate Accessibility";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.williampeytz.Anticipate.Accessibility";
+				MARKETING_VERSION = "0.8.0";
+				CURRENT_PROJECT_VERSION = "8";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = (
+					"$(inherited)",
+					"AX_RESEARCH_BUILD",
+				);
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SWIFT_EMIT_LOC_STRINGS = "YES";
+			};
+			name = "Debug";
+		};
+		00000000000000000000009C = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_ENTITLEMENTS = "Anticipate/AnticipateAX.entitlements";
+				CODE_SIGN_STYLE = "Automatic";
+				CODE_SIGN_IDENTITY = "-";
+				ENABLE_APP_SANDBOX = "NO";
+				ENABLE_RESOURCE_ACCESS_CALENDARS = "YES";
+				INFOPLIST_FILE = "Anticipate/Info.plist";
+				ENABLE_HARDENED_RUNTIME = "YES";
+				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_CFBundleDisplayName = "Anticipate Accessibility";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.williampeytz.Anticipate.Accessibility";
+				MARKETING_VERSION = "0.8.0";
+				CURRENT_PROJECT_VERSION = "8";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = (
+					"$(inherited)",
+					"AX_RESEARCH_BUILD",
+				);
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SWIFT_EMIT_LOC_STRINGS = "YES";
+			};
+			name = "Release";
+		};
+		00000000000000000000009D = {
+			isa = "XCConfigurationList";
+			buildConfigurations = (
+				"00000000000000000000009B",
+				"00000000000000000000009C",
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		00000000000000000000009E = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				CODE_SIGN_STYLE = "Automatic";
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = "YES";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.williampeytz.AnticipateTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				MARKETING_VERSION = "0.8.0";
+				CURRENT_PROJECT_VERSION = "8";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+			};
+			name = "Debug";
+		};
+		00000000000000000000009F = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				CODE_SIGN_STYLE = "Automatic";
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = "YES";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.williampeytz.AnticipateTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				MARKETING_VERSION = "0.8.0";
+				CURRENT_PROJECT_VERSION = "8";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+			};
+			name = "Release";
+		};
+		0000000000000000000000A0 = {
+			isa = "XCConfigurationList";
+			buildConfigurations = (
+				"00000000000000000000009E",
+				"00000000000000000000009F",
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		0000000000000000000000A1 = {
+			isa = "PBXNativeTarget";
+			buildConfigurationList = "00000000000000000000009A";
+			buildPhases = (
+				"000000000000000000000054",
+				"000000000000000000000055",
+				"000000000000000000000057",
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "Anticipate";
+			productName = "Anticipate";
+			productReference = "00000000000000000000002F";
+			productType = "com.apple.product-type.application";
+		};
+		0000000000000000000000A2 = {
+			isa = "PBXNativeTarget";
+			buildConfigurationList = "00000000000000000000009D";
+			buildPhases = (
+				"000000000000000000000076",
+				"000000000000000000000077",
+				"000000000000000000000079",
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "Anticipate Accessibility";
+			productName = "Anticipate Accessibility";
+			productReference = "000000000000000000000030";
+			productType = "com.apple.product-type.application";
+		};
+		0000000000000000000000A3 = {
+			isa = "PBXNativeTarget";
+			buildConfigurationList = "0000000000000000000000A0";
+			buildPhases = (
+				"000000000000000000000092",
+				"000000000000000000000093",
+				"000000000000000000000094",
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "AnticipateTests";
+			productName = "AnticipateTests";
+			productReference = "000000000000000000000031";
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		0000000000000000000000A4 = {
+			isa = "PBXProject";
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					0000000000000000000000A1 = {
+						CreatedOnToolsVersion = "15.0";
+					};
+					0000000000000000000000A2 = {
+						CreatedOnToolsVersion = "15.0";
+					};
+					0000000000000000000000A3 = {
+						CreatedOnToolsVersion = "15.0";
+					};
+				};
+			};
+			buildConfigurationList = "000000000000000000000097";
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "en";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"en",
+				"Base",
+			);
+			mainGroup = "000000000000000000000035";
+			productRefGroup = "000000000000000000000034";
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				"0000000000000000000000A1",
+				"0000000000000000000000A2",
+				"0000000000000000000000A3",
+			);
+		};
+	};
+	rootObject = "0000000000000000000000A4";
+}
